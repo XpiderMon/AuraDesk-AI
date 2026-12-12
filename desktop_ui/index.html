@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AuraDesk AI — Custom AI Desktop Companion</title>
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-orb" id="brandOrb"></div>
+        <div>
+          <div class="brand-title">AuraDesk AI</div>
+          <div class="brand-sub" id="sidebarCharName">Loading...</div>
+        </div>
+      </div>
+
+      <nav class="nav-list" id="navList">
+        <button class="nav-item active" data-tab="dashboard"><span>01</span> Dashboard</button>
+        <button class="nav-item" data-tab="character"><span>02</span> Character Manager</button>
+        <button class="nav-item" data-tab="ai"><span>03</span> AI Provider</button>
+        <button class="nav-item" data-tab="voice"><span>04</span> Voice Settings</button>
+        <button class="nav-item" data-tab="memory"><span>05</span> Memory Manager</button>
+        <button class="nav-item" data-tab="history"><span>06</span> Conversations</button>
+        <button class="nav-item" data-tab="personality"><span>07</span> Personality Editor</button>
+        <button class="nav-item" data-tab="wallpaper"><span>08</span> Wallpaper Engine</button>
+        <button class="nav-item" data-tab="startup"><span>09</span> Startup &amp; App</button>
+        <button class="nav-item" data-tab="diagnostics"><span>10</span> Diagnostics &amp; Logs</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="ws-pill" id="wsStatusPill">
+          <span class="dot"></span>
+          <span id="wsStatusText">Connecting...</span>
+        </div>
+        <button class="btn btn-danger-outline btn-sm" id="quitAppBtn">Quit Backend</button>
+        <div class="author-badge">Made by <span>Mejbha</span></div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-area">
+      <header class="topbar">
+        <div>
+          <h1 id="pageTitle">Dashboard</h1>
+          <p class="subtitle" id="pageSubtitle">Live desktop companion control center</p>
+        </div>
+        <div class="topbar-status">
+          <div class="state-badge state-idle" id="companionStateBadge">IDLE</div>
+          <button class="btn btn-ghost btn-sm" id="refreshAllBtn">Refresh</button>
+        </div>
+      </header>
+
+      <div class="toast-container" id="toastContainer"></div>
+
+      <!-- 1. Dashboard -->
+      <section class="tab-panel active" id="tab-dashboard">
+        <div class="grid-4">
+          <div class="card stat-card">
+            <div class="stat-label">Active Character</div>
+            <div class="stat-value" id="dashCharName">—</div>
+            <div class="stat-meta" id="dashCharId">id: default</div>
+          </div>
+          <div class="card stat-card">
+            <div class="stat-label">AI Mode</div>
+            <div class="stat-value" id="dashAiMode">—</div>
+            <div class="stat-meta" id="dashAiModel">—</div>
+          </div>
+          <div class="card stat-card">
+            <div class="stat-label">Push-to-Talk</div>
+            <div class="stat-value" id="dashPttKey">F8</div>
+            <div class="stat-meta" id="dashVoiceState">Voice Ready (Phase 4 engine)</div>
+          </div>
+          <div class="card stat-card">
+            <div class="stat-label">Backend Uptime</div>
+            <div class="stat-value" id="dashUptime">0s</div>
+            <div class="stat-meta" id="dashWsClients">0 WS clients</div>
+          </div>
+        </div>
+
+        <div class="grid-2 mt-16">
+          <div class="card">
+            <div class="card-header">
+              <h2>Live Companion State Control</h2>
+              <span class="badge badge-live">LIVE WS</span>
+            </div>
+            <p class="muted">Test state transitions broadcast in real time to all connected clients (Wallpaper Engine &amp; UI).</p>
+            <div class="btn-row mt-12">
+              <button class="btn btn-secondary state-trigger" data-state="idle">Idle</button>
+              <button class="btn btn-secondary state-trigger" data-state="listening">Listening</button>
+              <button class="btn btn-secondary state-trigger" data-state="thinking">Thinking</button>
+              <button class="btn btn-secondary state-trigger" data-state="speaking">Speaking</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Quick Actions &amp; Roadmap</h2>
+              <span class="badge badge-info">APP SHELL</span>
+            </div>
+            <p class="muted">Settings, Secrets, Identity Hot-Reload, WebSocket Sync, and Diagnostics are live. Memory, AI Chat, Voice, Character Import, and Wallpaper renderers unlock cleanly in Phases 2–6.</p>
+            <div class="btn-row mt-12">
+              <button class="btn btn-primary" data-jump="character">Select Character</button>
+              <button class="btn btn-secondary" data-jump="ai">Configure AI Keys</button>
+              <button class="btn btn-secondary" data-jump="personality">Edit Personality</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card mt-16">
+          <div class="card-header">
+            <h2>Quick Chat with Companion</h2>
+            <div class="btn-row">
+              <select id="dashRelationshipSelect" class="compact-select" title="How your companion talks with you">
+                <option value="friend">Vibe: Friend / Bestie</option>
+                <option value="girlfriend">Vibe: Girlfriend</option>
+                <option value="boyfriend">Vibe: Boyfriend</option>
+                <option value="custom">Vibe: Custom (identity.txt)</option>
+              </select>
+              <select id="dashHumorSelect" class="compact-select" title="Humor style">
+                <option value="funny">Humor: Funny &amp; Witty</option>
+                <option value="playful">Humor: Playful</option>
+                <option value="chill">Humor: Chill</option>
+                <option value="sweet">Humor: Sweet</option>
+              </select>
+              <select id="dashLangSelect" class="compact-select" title="Speech & Reply Language">
+                <option value="auto">Lang: Auto (EN / BN / Banglish)</option>
+                <option value="en">Lang: English</option>
+                <option value="bn">Lang: Bangla (বাংলা)</option>
+                <option value="banglish">Lang: Banglish</option>
+              </select>
+              <span class="badge badge-live" id="dashChatProviderBadge">HYBRID AI</span>
+            </div>
+          </div>
+          <div class="msg-scroll" id="dashChatLog" style="max-height: 240px; margin-bottom: 12px;">
+            <div class="muted">Ask anything—memories, identity, and local/cloud AI work automatically. Try "Remember this: ..." too!</div>
+          </div>
+          <div class="input-inline">
+            <input type="text" id="dashChatInput" placeholder="Type a message or hold F8 / Hold to Talk..." />
+            <button class="btn btn-secondary" id="dashPttBtn" title="Hold to record voice">Hold to Talk</button>
+            <button class="btn btn-danger-outline" id="dashStopVoiceBtn" title="Stop speaking (F9)">Stop Voice</button>
+            <button class="btn btn-primary" id="dashChatSendBtn">Send</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Character Manager -->
+      <section class="tab-panel" id="tab-character">
+        <div class="card">
+          <div class="card-header">
+            <h2>Installed Characters (<span id="charCountLabel">0</span>)</h2>
+            <button class="btn btn-ghost btn-sm" id="refreshCharactersBtn">Refresh Library</button>
+          </div>
+          <div class="char-grid" id="charGallery">
+            <div class="muted">Loading characters...</div>
+          </div>
+        </div>
+
+        <div class="grid-2 mt-16">
+          <!-- Preview & Customize Selected Character -->
+          <div class="card">
+            <div class="card-header">
+              <h2>Preview &amp; Customize: <span id="previewCharName">default</span></h2>
+              <span class="badge badge-live" id="previewFormatBadge">IMAGE</span>
+            </div>
+
+            <div class="char-stage" id="charPreviewStage">
+              <div class="char-stage-sprite" id="charPreviewSpriteWrap">
+                <img id="charPreviewImg" alt="Character Preview" />
+                <canvas id="charPreviewCanvas" class="hidden" width="220" height="220"></canvas>
+              </div>
+              <div class="char-stage-badge" id="charPreviewStateTag">IDLE</div>
+            </div>
+
+            <div class="muted mt-8 hidden" id="charPreviewWarning"></div>
+
+            <div class="btn-row mt-12">
+              <button class="btn btn-secondary btn-sm char-preview-state" data-pstate="idle">Preview Idle</button>
+              <button class="btn btn-secondary btn-sm char-preview-state" data-pstate="listening">Preview Listening</button>
+              <button class="btn btn-secondary btn-sm char-preview-state" data-pstate="thinking">Preview Thinking</button>
+              <button class="btn btn-secondary btn-sm char-preview-state" data-pstate="speaking">Preview Speaking</button>
+            </div>
+
+            <hr class="divider" />
+
+            <div class="form-group">
+              <label for="editCharName">Character Display Name</label>
+              <input type="text" id="editCharName" />
+            </div>
+            <div class="form-group">
+              <label for="editCharPersonality">Character Personality Summary</label>
+              <input type="text" id="editCharPersonality" />
+            </div>
+            <div class="grid-2">
+              <div class="form-group">
+                <label for="editCharScale">Size Scale (<span id="editCharScaleVal">1.0</span>x)</label>
+                <input type="range" id="editCharScale" min="0.3" max="2.5" step="0.05" value="1.0" />
+              </div>
+              <div class="form-check" style="margin-top: 22px;">
+                <input type="checkbox" id="editCharTransparent" checked />
+                <label for="editCharTransparent">Transparent Background</label>
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="form-group">
+                <label for="editCharPosX">Screen Position X (<span id="editCharPosXVal">82</span>%)</label>
+                <input type="range" id="editCharPosX" min="5" max="95" step="1" value="82" />
+              </div>
+              <div class="form-group">
+                <label for="editCharPosY">Screen Position Y (<span id="editCharPosYVal">78</span>%)</label>
+                <input type="range" id="editCharPosY" min="5" max="95" step="1" value="78" />
+              </div>
+            </div>
+
+            <div class="form-check">
+              <input type="checkbox" id="syncIdentityOnActivate" checked />
+              <label for="syncIdentityOnActivate">Also sync Character Name &amp; Personality to AI Identity when activating</label>
+            </div>
+
+            <div class="btn-row mt-12">
+              <button class="btn btn-secondary" id="saveCharConfigBtn">Save Character Settings</button>
+              <button class="btn btn-primary" id="activatePreviewCharBtn">Apply as Active Character</button>
+            </div>
+          </div>
+
+          <!-- Import New Character -->
+          <div class="card">
+            <div class="card-header">
+              <h2>Import New Character</h2>
+              <span class="badge badge-info">ANY FORMAT</span>
+            </div>
+            <p class="muted">Import PNG, JPG, WebP, Animated GIF/WebP, Sprite Sheets, or Live2D/VRM files (unsupported runtimes fall back cleanly).</p>
+
+            <div class="form-group mt-12">
+              <label for="importCharName">New Character Name</label>
+              <input type="text" id="importCharName" placeholder="e.g., Nova, PixelBot, Assistant..." />
+            </div>
+            <div class="form-group">
+              <label for="importCharPersonality">Personality Description</label>
+              <input type="text" id="importCharPersonality" placeholder="Calm, cheerful, helpful desktop partner" />
+            </div>
+            <div class="form-group">
+              <label for="importCharFormat">Character Format</label>
+              <select id="importCharFormat">
+                <option value="auto">Auto-detect from file</option>
+                <option value="image">Static Image (PNG / JPG / WebP / SVG)</option>
+                <option value="animated">Animated GIF / WebP</option>
+                <option value="sprite_sheet">Sprite Sheet</option>
+                <option value="live2d">Live2D (.model3.json)</option>
+                <option value="vrm">VRM 3D (Fallback preview)</option>
+              </select>
+            </div>
+
+            <div class="grid-3 hidden" id="importSpriteFields">
+              <div class="form-group">
+                <label for="importSpriteCols">Cols</label>
+                <input type="number" id="importSpriteCols" min="1" max="64" value="4" />
+              </div>
+              <div class="form-group">
+                <label for="importSpriteRows">Rows</label>
+                <input type="number" id="importSpriteRows" min="1" max="64" value="1" />
+              </div>
+              <div class="form-group">
+                <label for="importSpriteFps">FPS</label>
+                <input type="number" id="importSpriteFps" min="1" max="60" value="8" />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="importIdleFile">Main / Idle File (Required)</label>
+              <input type="file" id="importIdleFile" accept=".png,.jpg,.jpeg,.webp,.gif,.svg,.json,.vrm" />
+            </div>
+            <div class="grid-3">
+              <div class="form-group">
+                <label for="importListenFile">Listening (Opt.)</label>
+                <input type="file" id="importListenFile" accept=".png,.jpg,.jpeg,.webp,.gif,.svg" />
+              </div>
+              <div class="form-group">
+                <label for="importThinkFile">Thinking (Opt.)</label>
+                <input type="file" id="importThinkFile" accept=".png,.jpg,.jpeg,.webp,.gif,.svg" />
+              </div>
+              <div class="form-group">
+                <label for="importSpeakFile">Speaking (Opt.)</label>
+                <input type="file" id="importSpeakFile" accept=".png,.jpg,.jpeg,.webp,.gif,.svg" />
+              </div>
+            </div>
+
+            <div class="form-check">
+              <input type="checkbox" id="importCharTransparent" checked />
+              <label for="importCharTransparent">Transparent Background</label>
+            </div>
+
+            <button class="btn btn-primary mt-12" id="importCharBtn">Import &amp; Preview Character</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. AI Provider Settings -->
+      <section class="tab-panel" id="tab-ai">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h2>Hybrid AI Brain Settings</h2>
+              <span class="badge badge-live">LIVE</span>
+            </div>
+            <div class="form-group">
+              <label for="aiModeSelect">AI Mode</label>
+              <select id="aiModeSelect">
+                <option value="auto">Automatic Hybrid (Prefer Local Ollama, fallback to OpenRouter)</option>
+                <option value="local">Local Only (Ollama — 100% offline)</option>
+                <option value="cloud">Cloud Only (OpenRouter API)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="ollamaUrlInput">Ollama Base URL</label>
+              <input type="text" id="ollamaUrlInput" placeholder="http://127.0.0.1:11434" />
+            </div>
+            <div class="form-group">
+              <label for="ollamaModelInput">Ollama Local Model</label>
+              <input type="text" id="ollamaModelInput" placeholder="llama3.2:3b" />
+            </div>
+            <div class="form-group">
+              <label for="openrouterModelInput">OpenRouter Cloud Model</label>
+              <input type="text" id="openrouterModelInput" placeholder="openai/gpt-4o-mini" />
+            </div>
+            <div class="grid-2">
+              <div class="form-group">
+                <label for="aiTempInput">Temperature (<span id="aiTempVal">0.7</span>)</label>
+                <input type="range" id="aiTempInput" min="0" max="2" step="0.1" value="0.7" />
+              </div>
+              <div class="form-group">
+                <label for="aiMaxTokensInput">Max Tokens</label>
+                <input type="number" id="aiMaxTokensInput" min="32" max="8192" value="512" />
+              </div>
+            </div>
+            <button class="btn btn-primary" id="saveAiSettingsBtn">Save AI Settings</button>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>OpenRouter API Key (Backend-Only)</h2>
+              <span class="badge badge-live">ENCRYPTED / MASKED</span>
+            </div>
+            <p class="muted">Keys are stored strictly in backend-only storage (<code>config/.secrets.json</code>) and are never exposed to Wallpaper Engine or frontend JavaScript.</p>
+            <div class="secret-status-box mt-12" id="secretStatusBox">
+              Checking secret status...
+            </div>
+            <div class="form-group mt-16">
+              <label for="openrouterKeyInput">Set / Replace OpenRouter API Key</label>
+              <input type="password" id="openrouterKeyInput" placeholder="sk-or-v1-..." autocomplete="off" />
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-primary" id="saveSecretBtn">Save API Key</button>
+              <button class="btn btn-secondary" id="testSecretBtn">Test API Key</button>
+              <button class="btn btn-danger-outline" id="deleteSecretBtn">Clear Stored Key</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card mt-16">
+          <div class="card-header">
+            <h2>Provider Availability &amp; Local Model Selector</h2>
+            <button class="btn btn-secondary btn-sm" id="checkProvidersBtn">Check Providers</button>
+          </div>
+          <div class="grid-2">
+            <div class="info-box">
+              <h3>Ollama (Local AI)</h3>
+              <p class="muted mt-8" id="ollamaStatusText">Click "Check Providers" to inspect local Ollama.</p>
+              <div class="form-group mt-12">
+                <label for="ollamaDetectedSelect">Detected Local Models</label>
+                <div class="input-inline">
+                  <select id="ollamaDetectedSelect">
+                    <option value="">(None detected yet)</option>
+                  </select>
+                  <button class="btn btn-ghost btn-sm" id="useOllamaModelBtn">Use Selected</button>
+                </div>
+              </div>
+            </div>
+            <div class="info-box">
+              <h3>OpenRouter (Cloud AI)</h3>
+              <p class="muted mt-8" id="openrouterStatusText">Checking configuration...</p>
+              <div class="form-group mt-12">
+                <label for="openrouterPresetSelect">Quick Cloud Model Presets</label>
+                <div class="input-inline">
+                  <select id="openrouterPresetSelect">
+                    <option value="openai/gpt-4o-mini">openai/gpt-4o-mini</option>
+                    <option value="google/gemini-2.0-flash-001">google/gemini-2.0-flash-001</option>
+                    <option value="anthropic/claude-3.5-haiku">anthropic/claude-3.5-haiku</option>
+                    <option value="meta-llama/llama-3.1-8b-instruct">meta-llama/llama-3.1-8b-instruct</option>
+                  </select>
+                  <button class="btn btn-ghost btn-sm" id="useOpenrouterPresetBtn">Use Preset</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Voice Settings -->
+      <section class="tab-panel" id="tab-voice">
+        <div class="card">
+          <div class="card-header">
+            <h2>Voice Assistant Configuration</h2>
+            <div class="btn-row">
+              <span class="badge badge-live">VOICE LIVE</span>
+              <button class="btn btn-ghost btn-sm" id="refreshVoiceDevicesBtn">Refresh Devices</button>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div>
+              <div class="form-check">
+                <input type="checkbox" id="voiceEnabledCheck" />
+                <label for="voiceEnabledCheck">Enable Voice Assistant</label>
+              </div>
+              <div class="form-check">
+                <input type="checkbox" id="voiceVadCheck" />
+                <label for="voiceVadCheck">Enable Voice Activity Detection (VAD)</label>
+              </div>
+              <div class="form-group mt-12">
+                <label for="pttKeyInput">Push-to-Talk Shortcut (Global Hotkey)</label>
+                <input type="text" id="pttKeyInput" placeholder="F8" />
+              </div>
+              <div class="form-group">
+                <label for="stopKeyInput">Stop Speaking Shortcut</label>
+                <input type="text" id="stopKeyInput" placeholder="F9" />
+              </div>
+              <div class="form-group">
+                <label for="voiceLangSelect">Speech &amp; Reply Language</label>
+                <select id="voiceLangSelect">
+                  <option value="auto">Auto (English / Bangla / Banglish)</option>
+                  <option value="en">English Only</option>
+                  <option value="bn">Bangla (বাংলা)</option>
+                  <option value="banglish">Banglish (Roman Bangla + English)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="voiceInputDeviceSelect">Microphone Input Device</label>
+                <select id="voiceInputDeviceSelect">
+                  <option value="">System Default Microphone</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <div class="form-group">
+                <label for="sttModelSelect">Faster-Whisper CPU Model (Low-RAM)</label>
+                <select id="sttModelSelect">
+                  <option value="tiny">tiny (Fastest, lowest RAM)</option>
+                  <option value="base">base (Balanced)</option>
+                  <option value="small">small (Higher accuracy, more RAM)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="ttsEngineSelect">TTS Engine</label>
+                <select id="ttsEngineSelect">
+                  <option value="kokoro">Kokoro Neural TTS (Offline Humanlike Adult Female)</option>
+                  <option value="edge-tts">Edge Neural TTS (Online Humanlike — English &amp; Bangla)</option>
+                  <option value="pyttsx3">Windows SAPI5 Legacy TTS (pyttsx3)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="ttsVoiceSelect">TTS Voice</label>
+                <select id="ttsVoiceSelect">
+                  <option value="">Default System Voice</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="voiceOutputDeviceSelect">Speaker Output Device</label>
+                <select id="voiceOutputDeviceSelect">
+                  <option value="">System Default Speaker</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="ttsRateInput">Speech Speed (<span id="ttsRateVal">190</span> WPM)</label>
+                <input type="range" id="ttsRateInput" min="80" max="350" step="5" value="190" />
+              </div>
+              <div class="form-group">
+                <label for="ttsPitchInput">Voice Pitch (<span id="ttsPitchVal">5</span> — Higher = Cuter)</label>
+                <input type="range" id="ttsPitchInput" min="-10" max="10" step="1" value="5" />
+              </div>
+              <div class="form-group">
+                <label for="ttsVolInput">Speech Volume (<span id="ttsVolVal">0.9</span>)</label>
+                <input type="range" id="ttsVolInput" min="0" max="1" step="0.05" value="0.9" />
+              </div>
+            </div>
+          </div>
+          <div class="btn-row mt-12">
+            <button class="btn btn-secondary btn-sm" id="presetCuteOfflineBtn">Preset: Adult Female (Offline Bella)</button>
+            <button class="btn btn-secondary btn-sm" id="presetCuteOnlineBtn">Preset: Adult Female (Online Ava)</button>
+            <button class="btn btn-ghost btn-sm" id="presetCalmVoiceBtn">Preset: Bangla Female (Online Nabanita)</button>
+          </div>
+          <div class="btn-row mt-12">
+            <button class="btn btn-primary" id="saveVoiceBtn">Save Voice Settings</button>
+            <button class="btn btn-secondary" id="testTtsBtn">Test Voice Output</button>
+            <button class="btn btn-secondary" id="voicePttTestBtn">Hold to Talk (Voice Test)</button>
+            <button class="btn btn-danger-outline" id="stopTtsBtn">Stop Speaking</button>
+          </div>
+          <div class="info-box mt-16">
+            <div class="muted" id="voiceStatusLine">Hold F8 anywhere in Windows to speak, release to send to AI and hear reply. Press F9 to stop speaking.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. Memory Manager -->
+      <section class="tab-panel" id="tab-memory">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h2>Long-Term Memory Settings</h2>
+              <span class="badge badge-live">SQLITE LIVE</span>
+            </div>
+            <div class="form-check">
+              <input type="checkbox" id="autoMemoryCheck" />
+              <label for="autoMemoryCheck">Automatic Useful Fact Detection</label>
+            </div>
+            <div class="form-group">
+              <label for="maxMemoriesInput">Max Retrieved Memories per Prompt</label>
+              <input type="number" id="maxMemoriesInput" min="1" max="25" value="6" />
+            </div>
+            <button class="btn btn-primary" id="saveMemorySettingsBtn">Save Memory Settings</button>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Add Memory or Run Command</h2>
+              <span class="badge badge-info">SAFE GUARDED</span>
+            </div>
+            <div class="form-group">
+              <label for="newMemoryContent">Memory Text (passwords &amp; API keys are automatically blocked)</label>
+              <textarea id="newMemoryContent" rows="2" placeholder="e.g., I prefer concise answers in dark mode"></textarea>
+            </div>
+            <div class="grid-2">
+              <div class="form-group">
+                <label for="newMemoryCategory">Category</label>
+                <select id="newMemoryCategory">
+                  <option value="manual">Manual</option>
+                  <option value="preference">Preference</option>
+                  <option value="project">Project</option>
+                  <option value="instruction">Instruction</option>
+                  <option value="fact">Fact</option>
+                  <option value="personal">Personal</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="newMemoryImportance">Importance (1–5)</label>
+                <input type="number" id="newMemoryImportance" min="1" max="5" value="4" />
+              </div>
+            </div>
+            <button class="btn btn-primary" id="addMemoryBtn">Save Memory</button>
+          </div>
+        </div>
+
+        <div class="card mt-16">
+          <div class="card-header">
+            <h2>Manual Command &amp; Retrieval Tester</h2>
+            <span class="badge badge-live">LIVE</span>
+          </div>
+          <div class="input-inline">
+            <input type="text" id="memoryCmdInput" placeholder="Try: 'Remember this: I use Windows 10' or 'What do you remember about me?'" />
+            <button class="btn btn-secondary" id="runMemoryCmdBtn">Run Command</button>
+            <button class="btn btn-ghost" id="testRetrieveBtn">Test Retrieval</button>
+          </div>
+          <pre class="code-box mt-12 hidden" id="memoryCmdOutput"></pre>
+        </div>
+
+        <div class="card mt-16">
+          <div class="card-header">
+            <h2>Saved Memories (<span id="memoryCountLabel">0</span>)</h2>
+            <div class="btn-row">
+              <input type="text" id="memorySearchInput" class="compact-input" placeholder="Search memories..." />
+              <select id="memoryCatFilter" class="compact-select">
+                <option value="all">All Categories</option>
+                <option value="manual">manual</option>
+                <option value="preference">preference</option>
+                <option value="project">project</option>
+                <option value="instruction">instruction</option>
+                <option value="fact">fact</option>
+                <option value="personal">personal</option>
+              </select>
+              <button class="btn btn-secondary btn-sm" id="exportMemoriesBtn">Export JSON</button>
+              <button class="btn btn-danger-outline btn-sm" id="clearMemoriesBtn">Clear All</button>
+            </div>
+          </div>
+          <div class="list-stack" id="memoryList">
+            <div class="muted">Loading memories...</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. Conversation History -->
+      <section class="tab-panel" id="tab-history">
+        <div class="card">
+          <div class="card-header">
+            <h2>Conversation History (<span id="convCountLabel">0</span>)</h2>
+            <div class="btn-row">
+              <input type="text" id="convSearchInput" class="compact-input" placeholder="Search conversations..." />
+              <button class="btn btn-primary btn-sm" id="newConvBtn">+ New Conversation</button>
+              <button class="btn btn-danger-outline btn-sm" id="clearConvsBtn">Clear All</button>
+            </div>
+          </div>
+          <div class="split-pane mt-12">
+            <div class="conv-list" id="convList">
+              <div class="muted">No conversations yet.</div>
+            </div>
+            <div class="conv-detail" id="convDetail">
+              <div class="empty-state">
+                <h3>Select or create a conversation</h3>
+                <p class="muted">Messages are saved in SQLite and survive app restarts and AI model switches.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7. Personality Editor -->
+      <section class="tab-panel" id="tab-personality">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h2>Personality &amp; Identity Editor</h2>
+              <span class="badge badge-live">HOT-RELOAD LIVE</span>
+            </div>
+            <div class="btn-row mb-12">
+              <button class="btn btn-secondary btn-sm" id="toggleRawIdentityBtn">Switch to Raw Editor</button>
+              <button class="btn btn-ghost btn-sm" id="reloadIdentityBtn">Reload from Disk</button>
+            </div>
+
+            <div class="info-box mb-12">
+              <div class="grid-2">
+                <div class="form-group">
+                  <label for="personaModeSelect">Relationship Mode (No Stiff AI Talk)</label>
+                  <select id="personaModeSelect">
+                    <option value="friend">Friend / Bestie</option>
+                    <option value="girlfriend">Girlfriend (Warm &amp; Playful)</option>
+                    <option value="boyfriend">Boyfriend (Warm &amp; Playful)</option>
+                    <option value="custom">Custom (identity.txt only)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="humorStyleSelect">Humor &amp; Vibe</label>
+                  <select id="humorStyleSelect">
+                    <option value="funny">Funny &amp; Witty</option>
+                    <option value="playful">Playful &amp; Teasing</option>
+                    <option value="chill">Chill &amp; Cozy</option>
+                    <option value="sweet">Sweet &amp; Caring</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-check">
+                <input type="checkbox" id="cleanFilterCheck" checked />
+                <label for="cleanFilterCheck">Clean / Wholesome Filter (No nudity or explicit adult content)</label>
+              </div>
+              <button class="btn btn-secondary btn-sm" id="savePersonaVibeBtn">Save Relationship &amp; Humor</button>
+            </div>
+
+            <div id="structuredIdentityForm">
+              <div class="form-group">
+                <label for="idCharName">Character Name</label>
+                <input type="text" id="idCharName" />
+              </div>
+              <div class="form-group">
+                <label for="idPersonality">Personality</label>
+                <textarea id="idPersonality" rows="2"></textarea>
+              </div>
+              <div class="form-group">
+                <label for="idSpeakingStyle">Speaking Style</label>
+                <textarea id="idSpeakingStyle" rows="2"></textarea>
+              </div>
+              <div class="form-group">
+                <label for="idBehavior">Behavior Rules</label>
+                <textarea id="idBehavior" rows="3"></textarea>
+              </div>
+              <div class="form-group">
+                <label for="idIntroduction">Introduction</label>
+                <textarea id="idIntroduction" rows="2"></textarea>
+              </div>
+              <div class="form-group">
+                <label for="idTopics">Favorite Topics</label>
+                <input type="text" id="idTopics" />
+              </div>
+              <div class="form-group">
+                <label for="idRelationship">User Relationship</label>
+                <input type="text" id="idRelationship" />
+              </div>
+              <div class="form-group">
+                <label for="idCustom">Custom Instructions</label>
+                <textarea id="idCustom" rows="2"></textarea>
+              </div>
+            </div>
+
+            <div id="rawIdentityForm" class="hidden">
+              <div class="form-group">
+                <label for="idRawText">Raw <code>config/identity.txt</code></label>
+                <textarea id="idRawText" rows="18" class="mono"></textarea>
+              </div>
+            </div>
+
+            <button class="btn btn-primary" id="saveIdentityBtn">Save &amp; Apply Immediately</button>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>Live System Prompt Preview</h2>
+              <span class="badge badge-info">READ-ONLY</span>
+            </div>
+            <p class="muted">This exact prompt is built from <code>config/identity.txt</code> and injected into the AI brain without restarting.</p>
+            <pre class="code-box mt-12" id="systemPromptPreview">Loading...</pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- 8. Wallpaper Engine Settings -->
+      <section class="tab-panel" id="tab-wallpaper">
+        <div class="card">
+          <div class="card-header">
+            <h2>Wallpaper Engine Integration</h2>
+            <span class="badge badge-live">WALLPAPER LIVE</span>
+          </div>
+          <div class="grid-2">
+            <div>
+              <div class="form-check">
+                <input type="checkbox" id="wpChatOverlayCheck" />
+                <label for="wpChatOverlayCheck">Show Floating Chat Overlay on Wallpaper</label>
+              </div>
+              <div class="form-group mt-12">
+                <label for="wpChatPositionSelect">Wallpaper Chat Overlay Position</label>
+                <select id="wpChatPositionSelect">
+                  <option value="bottom-left">Bottom Left</option>
+                  <option value="bottom-right">Bottom Right</option>
+                  <option value="top-left">Top Left</option>
+                  <option value="top-right">Top Right</option>
+                  <option value="bottom-center">Bottom Center</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="wpChatOpacityInput">Chat Overlay Opacity (<span id="wpChatOpacityVal">0.78</span>)</label>
+                <input type="range" id="wpChatOpacityInput" min="0.2" max="1" step="0.02" value="0.78" />
+              </div>
+              <div class="form-check">
+                <input type="checkbox" id="wpVfxEnabledCheck" />
+                <label for="wpVfxEnabledCheck">Enable Character VFX Aura &amp; Particles</label>
+              </div>
+              <div class="form-check">
+                <input type="checkbox" id="wpStatusBadgeCheck" />
+                <label for="wpStatusBadgeCheck">Show Listening / Thinking / Speaking Badge</label>
+              </div>
+              <div class="form-group mt-12">
+                <label for="wpFpsInput">Wallpaper FPS Cap (Low-CPU Optimization)</label>
+                <input type="number" id="wpFpsInput" min="10" max="60" value="30" />
+              </div>
+              <div class="btn-row">
+                <button class="btn btn-primary" id="saveWallpaperBtn">Save &amp; Apply to Wallpaper</button>
+                <button class="btn btn-secondary" id="openWallpaperPreviewBtn">Open Live Wallpaper Preview</button>
+              </div>
+            </div>
+            <div>
+              <div class="info-box">
+                <h3>Wallpaper Engine Import Steps</h3>
+                <p class="muted mt-8">1. Open Wallpaper Engine -> <strong>Open Wallpaper</strong> -> <strong>Open from File</strong>.</p>
+                <p class="muted mt-8">2. Select <code>wallpaper/index.html</code> (do not pick <code>project.json</code> in Open from File).</p>
+                <p class="muted mt-8">3. WebSocket: <code>ws://127.0.0.1:8765/ws</code> (auto-reconnects if backend restarts; zero secrets stored in frontend).</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 9. Startup & App Settings -->
+      <section class="tab-panel" id="tab-startup">
+        <div class="card">
+          <div class="card-header">
+            <h2>Application &amp; Server Settings</h2>
+            <span class="badge badge-live">LIVE</span>
+          </div>
+          <div class="grid-2">
+            <div>
+              <div class="form-group">
+                <label>Bound Host (Locked Localhost for Security)</label>
+                <input type="text" id="serverHostInput" value="127.0.0.1" disabled />
+              </div>
+              <div class="form-group">
+                <label for="serverPortInput">Server Port (Requires Restart to Change)</label>
+                <input type="number" id="serverPortInput" min="1024" max="65535" value="8765" />
+              </div>
+              <div class="form-group">
+                <label for="logLevelSelect">Log Level</label>
+                <select id="logLevelSelect">
+                  <option value="DEBUG">DEBUG</option>
+                  <option value="INFO">INFO</option>
+                  <option value="WARNING">WARNING</option>
+                  <option value="ERROR">ERROR</option>
+                </select>
+              </div>
+              <button class="btn btn-primary" id="saveStartupBtn">Save App Settings</button>
+            </div>
+            <div class="info-box">
+              <h3>Windows Startup &amp; Desktop Launch</h3>
+              <div class="form-check mt-12">
+                <input type="checkbox" id="winStartupCheck" />
+                <label for="winStartupCheck">Launch Companion Backend on Windows Startup</label>
+              </div>
+              <p class="muted" id="winStartupPath">Checks Windows Startup folder shortcut.</p>
+              <button class="btn btn-secondary btn-sm mt-12" id="saveWinStartupBtn">Apply Windows Startup Setting</button>
+              <hr class="divider" />
+              <p class="muted">Double-click <code>run.bat</code> or <code>Launch Companion.bat</code> in the project root to open this Desktop App in a clean standalone window.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 10. Diagnostics & Logs -->
+      <section class="tab-panel" id="tab-diagnostics">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <h2>System Environment &amp; Health</h2>
+              <div class="btn-row">
+                <button class="btn btn-secondary btn-sm" id="runFullDiagBtn">Run Full Diagnostics</button>
+                <button class="btn btn-ghost btn-sm" id="refreshDiagBtn">Refresh</button>
+              </div>
+            </div>
+            <pre class="code-box" id="diagStatusBox">Loading...</pre>
+          </div>
+          <div class="card">
+            <div class="card-header">
+              <h2>Live WebSocket Event Stream</h2>
+              <span class="badge badge-live">REAL-TIME</span>
+            </div>
+            <pre class="code-box log-box" id="wsEventLog">Waiting for events...</pre>
+          </div>
+        </div>
+
+        <div class="card mt-16">
+          <div class="card-header">
+            <h2>Backend Diagnostic Logs</h2>
+            <div class="btn-row">
+              <select id="logFilterSelect" class="compact-select">
+                <option value="ALL">All Levels</option>
+                <option value="INFO">INFO</option>
+                <option value="WARNING">WARNING</option>
+                <option value="ERROR">ERROR</option>
+              </select>
+              <button class="btn btn-ghost btn-sm" id="refreshLogsBtn">Reload Logs</button>
+            </div>
+          </div>
+          <pre class="code-box log-box" id="backendLogsBox">Loading logs...</pre>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

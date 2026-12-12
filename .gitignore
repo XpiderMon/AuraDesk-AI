@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# Secrets, runtime data & downloaded models
+config/.secrets.json
+config/secrets.json
+.env
+.env.*
+data/
+logs/
+*.log
+*.db
+*.sqlite
+*.sqlite3
+*.mdmp
+
+# IDE & OS
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
+.DS_Store

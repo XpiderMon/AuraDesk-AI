@@ -1,0 +1,65 @@
+{
+  "app": {
+    "name": "Custom AI Desktop Companion",
+    "version": "0.1.0"
+  },
+  "server": {
+    "host": "127.0.0.1",
+    "port": 8765,
+    "log_level": "INFO"
+  },
+  "ai": {
+    "mode": "auto",
+    "ollama": {
+      "base_url": "http://127.0.0.1:11434",
+      "model": "llama3.2:1b",
+      "timeout_seconds": 60,
+      "num_ctx": 1536,
+      "keep_alive": "30m"
+    },
+    "openrouter": {
+      "base_url": "https://openrouter.ai/api/v1",
+      "model": "openai/gpt-4o-mini",
+      "timeout_seconds": 60
+    },
+    "temperature": 0.5,
+    "max_tokens": 110,
+    "max_context_messages": 12,
+    "relationship_mode": "friend",
+    "humor_style": "funny",
+    "clean_language_filter": true
+  },
+  "voice": {
+    "enabled": true,
+    "push_to_talk_key": "F8",
+    "stop_speaking_key": "F9",
+    "vad_enabled": false,
+    "language": "en",
+    "stt_engine": "faster-whisper",
+    "stt_model": "small",
+    "stt_compute_type": "int8",
+    "tts_engine": "kokoro",
+    "tts_voice": "af_heart",
+    "tts_rate": 175,
+    "tts_pitch": 0,
+    "tts_volume": 0.9,
+    "input_device": null,
+    "output_device": null
+  },
+  "memory": {
+    "auto_memory_enabled": true,
+    "max_retrieved_memories": 6,
+    "db_path": "data/companion.db"
+  },
+  "character": {
+    "active_character_id": "miku_idol"
+  },
+  "wallpaper": {
+    "show_chat_overlay": true,
+    "chat_position": "bottom-left",
+    "chat_opacity": 0.78,
+    "show_status_badge": true,
+    "vfx_enabled": true,
+    "fps_limit": 30
+  }
+}

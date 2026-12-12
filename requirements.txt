@@ -1,0 +1,24 @@
+# Core Backend (Phase 1)
+fastapi>=0.115.0,<1.0.0
+uvicorn[standard]>=0.30.0,<1.0.0
+pydantic>=2.7.0,<3.0.0
+httpx>=0.27.0,<1.0.0
+websockets>=12.0,<15.0
+python-multipart>=0.0.9,<1.0.0
+
+# Voice Assistant — CPU-only / Windows 10 (Phase 4)
+numpy>=1.26.0,<3.0.0
+sounddevice>=0.4.6,<1.0.0
+soundfile>=0.12.1,<1.0.0
+faster-whisper>=1.0.3,<2.0.0
+pyttsx3>=2.90,<3.0
+edge-tts>=6.1.0,<8.0.0
+kokoro-onnx>=0.6.0,<1.0.0
+pynput>=1.7.6,<2.0.0
+
+# Character Image Processing (Phase 5+)
+pillow>=10.0.0,<14.0.0
+
+# Testing
+pytest>=8.0.0,<9.0.0
+pytest-asyncio>=0.23.0,<1.0.0

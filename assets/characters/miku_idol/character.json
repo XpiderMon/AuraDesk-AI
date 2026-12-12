@@ -1,0 +1,22 @@
+{
+  "id": "miku_idol",
+  "name": "Miku",
+  "personality": "Cheerful, energetic, supportive anime vocal-idol desktop companion.",
+  "format": "image",
+  "animations": {
+    "idle": "idle.png",
+    "listening": "listening.png",
+    "thinking": "thinking.png",
+    "speaking": "speaking.png"
+  },
+  "sprite_sheet": {
+    "cols": 4,
+    "rows": 1,
+    "fps": 8
+  },
+  "scale": 1.15,
+  "position_x": 82.0,
+  "position_y": 78.0,
+  "background_transparent": true,
+  "background_opacity": 0.0
+}

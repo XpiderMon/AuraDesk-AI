@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Desktop Companion — Wallpaper</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="theme-aurora">
+  <div class="wallpaper-root" id="wallpaperRoot">
+    <!-- Ambient Backdrop + GPU/CPU-Light VFX Canvas -->
+    <div class="ambient-glow" id="ambientGlow"></div>
+    <canvas id="vfxCanvas" class="vfx-canvas"></canvas>
+
+    <!-- Floating Configurable Chat Overlay -->
+    <aside class="chat-overlay pos-bottom-left" id="chatOverlay">
+      <div class="chat-header">
+        <div class="chat-title-wrap">
+          <span class="conn-dot" id="connDot"></span>
+          <span class="chat-char-name" id="chatCharName">Companion</span>
+        </div>
+        <button class="icon-btn" id="toggleChatCollapseBtn" title="Minimize/Expand">—</button>
+      </div>
+      <div class="chat-messages" id="chatMessages">
+        <div class="msg-line system">Hold F8 to speak or type below.</div>
+      </div>
+      <div class="chat-input-bar" id="chatInputBar">
+        <input type="text" id="wpChatInput" placeholder="Ask anything..." autocomplete="off" />
+        <button class="mini-btn" id="wpPttBtn" title="Hold to speak">Mic</button>
+        <button class="mini-btn primary" id="wpSendBtn">Send</button>
+      </div>
+    </aside>
+
+    <!-- Character Stage -->
+    <div class="character-anchor" id="characterAnchor">
+      <div class="status-pill state-idle" id="statusPill">
+        <span class="status-pulse"></span>
+        <span id="statusLabel">READY</span>
+      </div>
+
+      <div class="character-frame state-idle" id="characterFrame">
+        <div class="aura-ring" id="auraRing"></div>
+        <div class="stage-spotlight" id="stageSpotlight"></div>
+        <img id="characterImg" alt="Desktop Companion" />
+        <canvas id="characterCanvas" class="hidden" width="320" height="320"></canvas>
+      </div>
+
+      <div class="speech-caption hidden" id="speechCaption"></div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
