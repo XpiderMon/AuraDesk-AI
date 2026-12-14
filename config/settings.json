@@ -41,9 +41,9 @@
     "stt_compute_type": "int8",
     "tts_engine": "kokoro",
     "tts_voice": "af_heart",
-    "tts_rate": 175,
+    "tts_rate": 160,
     "tts_pitch": 0,
-    "tts_volume": 0.9,
+    "tts_volume": 0.5,
     "input_device": null,
     "output_device": null
   },
