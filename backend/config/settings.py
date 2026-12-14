@@ -59,6 +59,7 @@ class AISettings(BaseModel):
     relationship_mode: Literal["friend", "girlfriend", "boyfriend", "custom"] = "friend"
     humor_style: Literal["funny", "playful", "chill", "sweet"] = "funny"
     clean_language_filter: bool = True
+    web_search_enabled: bool = True
 
 
 class VoiceSettings(BaseModel):

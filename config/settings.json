@@ -27,7 +27,8 @@
     "max_context_messages": 12,
     "relationship_mode": "friend",
     "humor_style": "funny",
-    "clean_language_filter": true
+    "clean_language_filter": true,
+    "web_search_enabled": true
   },
   "voice": {
     "enabled": true,

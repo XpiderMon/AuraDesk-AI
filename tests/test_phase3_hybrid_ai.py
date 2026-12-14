@@ -12,6 +12,14 @@ from fastapi.testclient import TestClient
 from backend.ai.ollama_client import OllamaClient
 from backend.ai.openrouter_client import OpenRouterClient
 from backend.ai.router import HybridAIRouter
+from backend.ai.web_search import (
+    WebSearchEngine,
+    expand_search_query,
+    extract_infobox_facts,
+    is_followup_search_command,
+    parse_ddg_html,
+    should_search_web,
+)
 from backend.main import create_app
 
 
@@ -20,6 +28,7 @@ def _make_app_with_transports(
     monkeypatch: pytest.MonkeyPatch,
     ollama_handler,
     openrouter_handler,
+    web_handler=None,
 ):
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
     app = create_app(base_dir=tmp_path)
@@ -29,6 +38,11 @@ def _make_app_with_transports(
     )
     app.state.container.ai_router = router
     app.state.container.chat_service._router = router
+    if web_handler is None:
+        web_handler = lambda req: httpx.Response(200, text="<html></html>")
+    app.state.container.chat_service._web_search = WebSearchEngine(
+        transport=httpx.MockTransport(web_handler)
+    )
     return app
 
 
@@ -254,3 +268,78 @@ def test_ollama_thinking_model_empty_content_retries_without_thinking(
         assert res.status_code == 200
         assert res.json()["reply"] == "Doing great!"
         assert len(seen_payloads) == 2
+
+
+def test_live_internet_search_injection_and_toggle(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert should_search_web("how are you?")[0] is False
+    assert should_search_web("Hello wallpaper")[0] is False
+    assert should_search_web("I love you")[0] is False
+    assert should_search_web("search Python FastAPI")[0] is True
+    assert should_search_web("What is the weather in Dhaka?")[0] is True
+    assert is_followup_search_command("sreach in google ?") is True
+    assert should_search_web("sreach in google ?")[0] is False
+    assert expand_search_query("who is the pm of bd") == "who is the Prime Minister of Bangladesh"
+    assert expand_search_query("who is the mp of kernaigoinj") == "who is the mp of Keraniganj"
+    assert should_search_web("who is the pm of bd") == (True, "who is the Prime Minister of Bangladesh")
+
+    facts = extract_infobox_facts(
+        "| incumbent = [[Tarique Rahman]]\n| incumbent_since = 17 February 2026",
+        page_title="Prime Minister of Bangladesh",
+    )
+    assert "The current Prime Minister of Bangladesh is Tarique Rahman (in office since 17 February 2026)." in facts
+
+    parsed = parse_ddg_html(
+        '<div class="result__body"><a class="result__a" href="https://example.com/news">Example News</a>'
+        '<a class="result__snippet">Live update from internet.</a></div>'
+    )
+    assert len(parsed) == 1
+    assert parsed[0].title == "Example News"
+
+    captured_sys: list[str] = []
+
+    def ollama_handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content.decode("utf-8"))
+        captured_sys.append(body["messages"][0]["content"])
+        return httpx.Response(200, json={"message": {"content": "It is 18.2°C and partly cloudy in Dhaka."}})
+
+    def web_handler(request: httpx.Request) -> httpx.Response:
+        if "geocoding-api.open-meteo.com" in str(request.url):
+            return httpx.Response(200, json={"results": [{"name": "Dhaka", "country": "Bangladesh", "latitude": 23.7, "longitude": 90.4}]})
+        if "api.open-meteo.com" in str(request.url):
+            return httpx.Response(200, json={"current": {"temperature_2m": 18.2, "relative_humidity_2m": 93, "weather_code": 2, "wind_speed_10m": 4.1}})
+        return httpx.Response(200, text="<html></html>")
+
+    app = _make_app_with_transports(
+        tmp_path,
+        monkeypatch,
+        ollama_handler,
+        lambda req: httpx.Response(500),
+        web_handler=web_handler,
+    )
+    with TestClient(app) as client:
+        res = client.post("/api/chat", json={"message": "What is the weather in Dhaka?"})
+        assert res.status_code == 200
+        data = res.json()
+        assert data["web_search_used"] is True
+        assert data["web_results_count"] == 1
+        assert "18.2°C" in captured_sys[-1]
+
+        # Test direct web search endpoint
+        ep = client.get("/api/ai/web-search", params={"q": "weather in Dhaka"})
+        assert ep.status_code == 200
+        assert ep.json()["count"] == 1
+
+        # Follow-up search ("sreach in google ?") reuses previous user question
+        conv_id = data["conversation_id"]
+        fu = client.post("/api/chat", json={"message": "sreach in google ?", "conversation_id": conv_id})
+        assert fu.status_code == 200
+        assert fu.json()["web_search_used"] is True
+
+        # Disable live search and verify it is skipped
+        client.put("/api/settings", json={"ai": {"web_search_enabled": False}})
+        res_off = client.post("/api/chat", json={"message": "What is the weather in Dhaka?"})
+        assert res_off.status_code == 200
+        assert res_off.json()["web_search_used"] is False
+        assert "Live Internet Search Results" not in captured_sys[-1]

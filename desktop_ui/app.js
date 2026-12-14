@@ -229,6 +229,7 @@ function populateSettingsUI() {
   $("aiTempInput").value = s.ai.temperature;
   $("aiTempVal").textContent = s.ai.temperature;
   $("aiMaxTokensInput").value = s.ai.max_tokens;
+  if ($("aiWebSearchCheck")) $("aiWebSearchCheck").checked = s.ai.web_search_enabled !== false;
   if ($("dashRelationshipSelect")) $("dashRelationshipSelect").value = s.ai.relationship_mode || "friend";
   if ($("dashHumorSelect")) $("dashHumorSelect").value = s.ai.humor_style || "funny";
   if ($("personaModeSelect")) $("personaModeSelect").value = s.ai.relationship_mode || "friend";
@@ -413,6 +414,7 @@ function bindEvents() {
         mode: $("aiModeSelect").value,
         temperature: parseFloat($("aiTempInput").value),
         max_tokens: parseInt($("aiMaxTokensInput").value, 10),
+        web_search_enabled: $("aiWebSearchCheck") ? $("aiWebSearchCheck").checked : true,
         ollama: {
           base_url: $("ollamaUrlInput").value.trim(),
           model: ollamaModel,
@@ -1119,9 +1121,10 @@ async function sendQuickChat() {
     state.activeConversationId = res.conversation_id;
     const badgeText = res.fallback_used
       ? `${res.provider.toUpperCase()} (FALLBACK)`
-      : `${res.provider.toUpperCase()}`;
+      : `${res.provider.toUpperCase()}${res.web_search_used ? " + WEB" : ""}`;
     $("dashChatProviderBadge").textContent = badgeText;
-    appendDashBubble("assistant", `COMPANION (${res.provider} / ${res.model})`, res.reply);
+    const webTag = res.web_search_used ? " + Web" : "";
+    appendDashBubble("assistant", `COMPANION (${res.provider} / ${res.model}${webTag})`, res.reply);
     if (res.auto_saved_memories && res.auto_saved_memories.length) {
       showToast(`Auto-remembered ${res.auto_saved_memories.length} fact(s)`);
     }

@@ -7,6 +7,14 @@ from typing import Any
 
 from backend.ai.router import HybridAIRouter
 from backend.ai.types import AIProviderError
+from backend.ai.web_search import (
+    WebSearchEngine,
+    WebSearchResult,
+    expand_search_query,
+    format_web_context,
+    is_followup_search_command,
+    should_search_web,
+)
 from backend.config import IdentityManager, SecretsManager, SettingsManager
 from backend.memory import ConversationService, MemoryService, SensitiveContentError
 from backend.state import CompanionState, RuntimeState
@@ -26,6 +34,7 @@ class ChatService:
         conversation_service: ConversationService,
         ai_router: HybridAIRouter,
         runtime_state: RuntimeState,
+        web_search: WebSearchEngine | None = None,
     ) -> None:
         self._settings = settings_manager
         self._identity = identity_manager
@@ -34,6 +43,7 @@ class ChatService:
         self._conversations = conversation_service
         self._router = ai_router
         self._runtime = runtime_state
+        self._web_search = web_search or WebSearchEngine()
 
     async def process_user_message(
         self,
@@ -184,13 +194,49 @@ class ChatService:
         if memory_block:
             system_prompt = f"{system_prompt}\n\n{memory_block}"
 
-        # 5. Build recent history context window
+        # 4b. Optional free live internet search (including follow-up "search in google?")
         history = self._conversations.get_messages(conv_id, limit=200)
+        web_results: list[WebSearchResult] = []
+        if settings.ai.web_search_enabled:
+            do_search, search_query = should_search_web(cleaned)
+            if not do_search and is_followup_search_command(cleaned):
+                prev_user_msgs = [
+                    m["content"]
+                    for m in history[:-1]
+                    if m.get("role") == "user" and not is_followup_search_command(m.get("content", ""))
+                ]
+                if prev_user_msgs:
+                    do_search = True
+                    search_query = expand_search_query(prev_user_msgs[-1])
+
+            if do_search:
+                await self._runtime.set_companion_state(
+                    CompanionState.THINKING, "Searching the internet..."
+                )
+                web_results = await self._web_search.search(search_query, max_results=3)
+                if web_results:
+                    web_context = format_web_context(search_query, web_results)
+                    system_prompt = f"{system_prompt}\n\n{web_context}"
+                    logger.info(
+                        "Injected %d live web search result(s) for query '%s'",
+                        len(web_results),
+                        search_query,
+                    )
+
+        # 5. Build recent history context window
         recent = history[-settings.ai.max_context_messages :]
         llm_messages: list[dict[str, str]] = [{"role": "system", "content": system_prompt}]
-        for msg in recent:
-            if msg["role"] in {"user", "assistant"}:
-                llm_messages.append({"role": msg["role"], "content": msg["content"]})
+        for idx, msg in enumerate(recent):
+            if msg["role"] not in {"user", "assistant"}:
+                continue
+            content = msg["content"]
+            if web_results and idx == len(recent) - 1 and msg["role"] == "user":
+                facts = "; ".join(f"{r.title}: {r.snippet}" for r in web_results[:2])
+                content = (
+                    f"[Verified Live Web Data — answer strictly from this, do not use outdated memory: {facts}]\n"
+                    f"User question: {content}"
+                )
+            llm_messages.append({"role": msg["role"], "content": content})
 
         # 6. Execute Hybrid AI call with real-time state updates
         await self._runtime.set_companion_state(CompanionState.THINKING, "Thinking...")
@@ -216,6 +262,9 @@ class ChatService:
             f"Answered via {ai_resp.provider}",
             provider=ai_resp.provider,
         )
+        web_sources = [
+            {"title": r.title, "url": r.url, "source": r.source} for r in web_results
+        ]
         await self._runtime.ws_manager.broadcast(
             "chat_reply",
             {
@@ -225,6 +274,8 @@ class ChatService:
                 "provider": ai_resp.provider,
                 "model": ai_resp.model,
                 "fallback_used": ai_resp.fallback_used,
+                "web_search_used": bool(web_sources),
+                "web_sources": web_sources,
             },
         )
 
@@ -238,5 +289,8 @@ class ChatService:
             "latency_ms": ai_resp.latency_ms,
             "auto_saved_memories": auto_saved,
             "retrieved_memories_count": len(retrieved),
+            "web_search_used": bool(web_sources),
+            "web_results_count": len(web_sources),
+            "web_sources": web_sources,
             "memory_command": {"matched": False},
         }

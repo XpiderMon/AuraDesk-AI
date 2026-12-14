@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from backend.ai.types import AIProviderError
@@ -48,6 +48,22 @@ async def list_ollama_models(container: AppContainer = Depends(get_container)) -
         "selected_model_available": status.selected_model_available,
         "models": status.models,
         "error": status.error,
+    }
+
+
+@router.get("/ai/web-search")
+async def search_web_endpoint(
+    q: str = Query(..., min_length=2, max_length=300),
+    container: AppContainer = Depends(get_container),
+) -> dict:
+    results = await container.chat_service._web_search.search(q, max_results=4)
+    return {
+        "query": q,
+        "count": len(results),
+        "results": [
+            {"title": r.title, "snippet": r.snippet, "url": r.url, "source": r.source}
+            for r in results
+        ],
     }
 
 

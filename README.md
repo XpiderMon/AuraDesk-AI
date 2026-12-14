@@ -25,7 +25,8 @@ Engineered to run smoothly on everyday Windows PCs (**8–16 GB RAM, CPU-only or
   - **Push-to-Talk (`F8`)** & **Stop Speaking (`F9`)** global Windows shortcuts (or on-screen buttons).
   - **CPU Speech Recognition (`faster-whisper`)**: Defaults to `base` (`int8`) with quiet-mic peak normalization, `< 0.22s` accidental-tap filtering, and language protection for **English (`en`)**, **Bangla (`bn`)**, **Banglish (`banglish`)**, and **`auto`**.
   - **Humanlike Neural Voices**: Supports offline neural **Kokoro ONNX** (`af_heart`, `af_bella`, `af_sarah`, etc.), online **Edge Neural TTS** (`en-US-AvaMultilingualNeural`, `en-US-EmmaMultilingualNeural`, `bn-BD-NabanitaNeural`), and Windows **SAPI5 (`pyttsx3`)** fallback — with automatic markdown/symbol cleanup before speaking.
-- **Hybrid AI Brain & Companion Modes**
+- **Hybrid AI Brain & Live Internet Search**
+  - **Free Live Internet Search (`web_search.py`)**: Automatically searches live weather (Open-Meteo), web answers (DuckDuckGo), encyclopedic facts (Wikipedia API), and current headlines (Google News RSS) for factual/current questions — $0, no search API key required, and toggleable in **03 AI Provider**.
   - **Local AI (Ollama)**: Private offline inference (e.g., `llama3.2:1b`, `qwen2.5:3b`) with startup model pre-warming and auto-detection.
   - **Cloud AI (OpenRouter)**: Optional cloud models with backend-only API key storage, model presets, and rate-limit/auth error reporting.
   - **Automatic Hybrid Mode**: Prefers local Ollama, falls back to OpenRouter only when configured, and always displays which provider answered.
@@ -50,7 +51,7 @@ Engineered to run smoothly on everyday Windows PCs (**8–16 GB RAM, CPU-only or
 | **Speech-to-Text** | `faster-whisper` (CTranslate2 `int8` CPU), `sounddevice`, `soundfile`, `numpy` |
 | **Text-to-Speech** | `kokoro-onnx` (offline neural), `edge-tts` (online neural), `pyttsx3` (SAPI5 fallback) |
 | **Hotkeys & Imaging** | `pynput`, `Pillow` |
-| **Testing** | `pytest`, `pytest-asyncio` (44 automated tests) |
+| **Testing** | `pytest`, `pytest-asyncio` (46 automated tests) |
 
 ---
 
@@ -118,7 +119,7 @@ AuraDesk-AI/
 │   ├── diagnostics.py       # System & hardware readiness checks
 │   ├── startup.py           # Optional Windows Startup folder integration
 │   ├── state.py             # Companion state & WebSocket broadcast hub
-│   ├── ai/                  # Ollama, OpenRouter, HybridAIRouter, ChatService
+│   ├── ai/                  # Ollama, OpenRouter, HybridAIRouter, ChatService, Live Web Search
 │   ├── api/                 # REST & WebSocket routers
 │   ├── character/           # CharacterManager & multi-format manifest builder
 │   ├── config/              # Settings, hot-reloadable identity, backend-only secrets, logs
@@ -131,7 +132,7 @@ AuraDesk-AI/
 ├── config/                  # settings.json, identity.txt (.secrets.json is git-ignored)
 ├── data/                    # companion.db & downloaded Kokoro models (git-ignored)
 ├── docs/                    # Architecture & Wallpaper Engine guides
-├── tests/                   # 44 automated pytest tests
+├── tests/                   # 46 automated pytest tests
 ├── setup.bat / run.bat / stop.bat / update.bat / diagnostics.bat / uninstall.bat
 └── Launch Companion.bat / Stop Companion.bat
 ```
