@@ -14,6 +14,7 @@ from typing import Any, Awaitable, Callable
 
 import numpy as np
 
+from backend.ai.emotion import prepare_speech_text
 from backend.voice.audio_io import decode_audio_bytes, resolve_device_index
 from backend.voice.types import VoiceError
 
@@ -41,12 +42,20 @@ def _has_bangla_script(text: str) -> bool:
 
 
 def clean_text_for_speech(text: str) -> str:
-    """Remove markdown symbols and stage punctuation so TTS sounds natural."""
-    s = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
-    s = re.sub(r"[`*_~#]+", "", s)
-    s = re.sub(r"^\s*[-•]\s+", "", s, flags=re.MULTILINE)
-    s = re.sub(r"\s+", " ", s).strip()
-    return s
+    """Remove stage directions/markdown symbols so TTS expresses emotion without reading 'laughing'."""
+    _, cleaned = prepare_speech_text(text)
+    return cleaned
+
+
+_EMOTION_PROSODY: dict[str, tuple[int, int]] = {
+    "laughing": (12, 3),
+    "happy": (8, 2),
+    "love": (-5, 1),
+    "surprised": (10, 3),
+    "sad": (-14, -2),
+    "angry": (8, -1),
+    "neutral": (0, 0),
+}
 
 
 def compute_speech_envelope(audio: np.ndarray, sample_rate: int, fps: int = 20) -> list[float]:
@@ -140,45 +149,97 @@ class TextToSpeechEngine:
         rate: int = 175,
         pitch: int = 0,
         language: str = "auto",
+        emotion: str | None = None,
     ) -> tuple[np.ndarray, int]:
-        cleaned = clean_text_for_speech(text)
+        detected_emo, cleaned = prepare_speech_text(text)
+        active_emo = (emotion or detected_emo or "neutral").strip().lower()
+        rate_delta, pitch_delta = _EMOTION_PROSODY.get(active_emo, (0, 0))
+        eff_rate = max(90, min(320, int(rate) + rate_delta))
+        eff_pitch = max(-10, min(10, int(pitch) + pitch_delta))
+
         if not cleaned:
             return np.zeros(0, dtype=np.float32), 16000
 
         # Bangla script needs Edge Bangla Neural voice (or fallback) because Kokoro is Latin/en-us
         if (_has_bangla_script(cleaned) or language == "bn") and engine == "kokoro":
             try:
-                return await self._synthesize_edge_tts(
-                    cleaned, voice="bn-BD-NabanitaNeural", rate=rate, pitch=pitch, language="bn"
+                pcm, sr = await self._synthesize_edge_tts(
+                    cleaned, voice="bn-BD-NabanitaNeural", rate=eff_rate, pitch=eff_pitch, language="bn"
                 )
+                return self._maybe_prepend_emotion_clip(pcm, sr, active_emo)
             except VoiceError:
                 logger.warning("Bangla Edge TTS unavailable offline; falling back.")
 
         if engine == "kokoro":
             try:
-                return await asyncio.to_thread(self._synthesize_kokoro, cleaned, voice, rate)
+                pcm, sr = await asyncio.to_thread(self._synthesize_kokoro, cleaned, voice, eff_rate)
+                return self._maybe_prepend_emotion_clip(pcm, sr, active_emo)
             except VoiceError as exc:
                 logger.warning("Kokoro offline TTS unavailable (%s); falling back to Edge/SAPI5.", exc)
                 try:
-                    return await self._synthesize_edge_tts(
-                        cleaned, voice="", rate=rate, pitch=pitch, language=language
+                    pcm, sr = await self._synthesize_edge_tts(
+                        cleaned, voice="", rate=eff_rate, pitch=eff_pitch, language=language
                     )
+                    return self._maybe_prepend_emotion_clip(pcm, sr, active_emo)
                 except VoiceError:
-                    return await asyncio.to_thread(self._synthesize_pyttsx3, cleaned, "", rate, pitch)
+                    pcm, sr = await asyncio.to_thread(self._synthesize_pyttsx3, cleaned, "", eff_rate, eff_pitch)
+                    return self._maybe_prepend_emotion_clip(pcm, sr, active_emo)
 
         if engine == "edge-tts":
             try:
-                return await self._synthesize_edge_tts(
-                    cleaned, voice=voice, rate=rate, pitch=pitch, language=language
+                pcm, sr = await self._synthesize_edge_tts(
+                    cleaned, voice=voice, rate=eff_rate, pitch=eff_pitch, language=language
                 )
+                return self._maybe_prepend_emotion_clip(pcm, sr, active_emo)
             except VoiceError as exc:
                 logger.warning("Edge TTS failed (%s); falling back to Kokoro/SAPI5.", exc)
                 try:
-                    return await asyncio.to_thread(self._synthesize_kokoro, cleaned, "af_bella", rate)
+                    pcm, sr = await asyncio.to_thread(self._synthesize_kokoro, cleaned, "af_bella", eff_rate)
+                    return self._maybe_prepend_emotion_clip(pcm, sr, active_emo)
                 except VoiceError:
-                    return await asyncio.to_thread(self._synthesize_pyttsx3, cleaned, "", rate, pitch)
+                    pcm, sr = await asyncio.to_thread(self._synthesize_pyttsx3, cleaned, "", eff_rate, eff_pitch)
+                    return self._maybe_prepend_emotion_clip(pcm, sr, active_emo)
 
-        return await asyncio.to_thread(self._synthesize_pyttsx3, cleaned, voice, rate, pitch)
+        pcm, sr = await asyncio.to_thread(self._synthesize_pyttsx3, cleaned, voice, eff_rate, eff_pitch)
+        return self._maybe_prepend_emotion_clip(pcm, sr, active_emo)
+
+    def _maybe_prepend_emotion_clip(
+        self, pcm: np.ndarray, sample_rate: int, emotion: str
+    ) -> tuple[np.ndarray, int]:
+        """Prepend an optional user-provided human reaction clip from assets/voice_clips/<emotion>.(wav|mp3)."""
+        if emotion == "neutral" or len(self._kokoro_dir.parents) < 3:
+            return pcm, sample_rate
+        clips_dir = self._kokoro_dir.parents[2] / "assets" / "voice_clips"
+        if not clips_dir.is_dir():
+            return pcm, sample_rate
+
+        aliases = [emotion, "laugh"] if emotion == "laughing" else [emotion]
+        clip_path: Path | None = None
+        for name in aliases:
+            for ext in (".wav", ".mp3", ".ogg"):
+                cand = clips_dir / f"{name}{ext}"
+                if cand.is_file():
+                    clip_path = cand
+                    break
+            if clip_path is not None:
+                break
+        if clip_path is None:
+            return pcm, sample_rate
+
+        try:
+            clip_pcm, clip_sr = decode_audio_bytes(clip_path.read_bytes())
+            if clip_pcm.size == 0:
+                return pcm, sample_rate
+            if clip_sr != sample_rate and clip_sr > 0 and sample_rate > 0:
+                new_len = max(1, int(round(clip_pcm.shape[0] * (sample_rate / float(clip_sr)))))
+                x_old = np.linspace(0.0, 1.0, clip_pcm.shape[0], endpoint=False)
+                x_new = np.linspace(0.0, 1.0, new_len, endpoint=False)
+                clip_pcm = np.interp(x_new, x_old, clip_pcm).astype(np.float32)
+            gap = np.zeros(int(sample_rate * 0.08), dtype=np.float32)
+            return np.concatenate([clip_pcm, gap, pcm]), sample_rate
+        except Exception as exc:
+            logger.debug("Skipping optional voice clip %s (%s)", clip_path, exc)
+            return pcm, sample_rate
 
     def _get_or_load_kokoro(self) -> Any:
         with self._kokoro_lock:

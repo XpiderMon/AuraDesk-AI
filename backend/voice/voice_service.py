@@ -7,6 +7,7 @@ import logging
 from typing import Any
 
 from backend.ai import AIProviderError, ChatService
+from backend.ai.emotion import detect_emotion
 from backend.config import SettingsManager
 from backend.state import CompanionState, RuntimeState
 from backend.voice.audio_io import AudioRecorder, decode_audio_bytes, list_audio_devices
@@ -208,6 +209,9 @@ class VoiceService:
         if not text.strip():
             return False
 
+        emotion = detect_emotion(text)
+        await self._runtime.set_emotion(emotion)
+
         async def _notify_sync(envelope: list[float], fps: int, duration_ms: int) -> None:
             await self._runtime.ws_manager.broadcast(
                 "speech_sync",
@@ -216,6 +220,7 @@ class VoiceService:
                     "fps": fps,
                     "duration_ms": duration_ms,
                     "envelope": envelope,
+                    "emotion": emotion,
                     "text": text.strip(),
                 },
             )

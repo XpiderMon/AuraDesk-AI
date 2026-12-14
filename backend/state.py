@@ -72,6 +72,7 @@ class RuntimeState:
     def __init__(self) -> None:
         self.started_at: datetime = datetime.now(timezone.utc)
         self.companion_state: CompanionState = CompanionState.IDLE
+        self.current_emotion: str = "neutral"
         self.status_message: str = "Ready"
         self.active_provider: str | None = None
         self.ws_manager = ConnectionManager()
@@ -80,11 +81,17 @@ class RuntimeState:
         uptime = (datetime.now(timezone.utc) - self.started_at).total_seconds()
         return {
             "companion_state": self.companion_state.value,
+            "emotion": self.current_emotion,
             "status_message": self.status_message,
             "active_provider": self.active_provider,
             "uptime_seconds": round(uptime, 2),
             "ws_clients": self.ws_manager.active_count,
         }
+
+    async def set_emotion(self, emotion: str) -> None:
+        normalized = (emotion or "neutral").strip().lower() or "neutral"
+        self.current_emotion = normalized
+        await self.ws_manager.broadcast("emotion_changed", {"emotion": normalized})
 
     async def set_companion_state(
         self,

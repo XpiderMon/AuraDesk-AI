@@ -114,6 +114,42 @@ body.theme-glass {
 .status-pill.state-error { border-color: rgba(248, 113, 113, 0.75); color: var(--danger); }
 .status-pill.state-error .status-pulse { background: var(--danger); }
 
+.emotion-badge {
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #fde68a;
+  letter-spacing: 0.4px;
+  backdrop-filter: blur(8px);
+  z-index: 12;
+  transition: all 0.2s ease;
+}
+
+.emotion-badge.emo-love { border-color: rgba(244, 114, 182, 0.6); color: #fbcfe8; }
+.emotion-badge.emo-happy { border-color: rgba(52, 211, 153, 0.6); color: #a7f3d0; }
+.emotion-badge.emo-surprised { border-color: rgba(56, 189, 248, 0.6); color: #bae6fd; }
+.emotion-badge.emo-sad { border-color: rgba(96, 165, 250, 0.55); color: #bfdbfe; }
+.emotion-badge.emo-angry { border-color: rgba(248, 113, 113, 0.6); color: #fecaca; }
+
+.character-frame.emotion-laughing { animation: wpEmoLaugh 0.34s ease-in-out infinite !important; }
+.character-frame.emotion-laughing img {
+  filter: drop-shadow(0 0 24px rgba(251, 191, 36, 0.65)) saturate(1.1);
+}
+.character-frame.emotion-love { animation: wpEmoLove 2.2s ease-in-out infinite !important; }
+.character-frame.emotion-love img {
+  filter: drop-shadow(0 0 24px rgba(244, 114, 182, 0.65));
+}
+.character-frame.emotion-happy { animation: wpEmoHappy 0.85s ease-in-out infinite !important; }
+.character-frame.emotion-surprised { animation: wpEmoSurprised 0.45s ease-out 2 !important; }
+.character-frame.emotion-sad { animation: wpEmoSad 3.2s ease-in-out infinite !important; }
+.character-frame.emotion-sad img {
+  filter: drop-shadow(0 6px 18px rgba(59, 130, 246, 0.4)) brightness(0.92);
+}
+.character-frame.emotion-angry { animation: wpEmoAngry 0.28s ease-in-out 4 !important; }
+
 .character-frame {
   position: relative;
   display: flex;
@@ -239,6 +275,40 @@ body.paused .character-frame {
 @keyframes wpVfxSpeak {
   0%, 100% { transform: translateY(0) scaleY(1) scaleX(1); }
   50% { transform: translateY(-5px) scaleY(1.03) scaleX(0.99); }
+}
+
+@keyframes wpEmoLaugh {
+  0%, 100% { transform: translateY(0) rotate(-1.5deg) scale(1); }
+  25% { transform: translateY(-9px) rotate(1.5deg) scale(1.03); }
+  50% { transform: translateY(-2px) rotate(-1deg) scale(1.01); }
+  75% { transform: translateY(-7px) rotate(1.2deg) scale(1.025); }
+}
+
+@keyframes wpEmoLove {
+  0%, 100% { transform: translateY(0) rotate(-1.8deg) scale(1.01); }
+  50% { transform: translateY(-7px) rotate(1.8deg) scale(1.03); }
+}
+
+@keyframes wpEmoHappy {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-8px) scale(1.025); }
+}
+
+@keyframes wpEmoSurprised {
+  0% { transform: translateY(0) scale(0.96); }
+  45% { transform: translateY(-12px) scale(1.06); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+@keyframes wpEmoSad {
+  0%, 100% { transform: translateY(3px) rotate(-0.8deg); }
+  50% { transform: translateY(7px) rotate(0.8deg); }
+}
+
+@keyframes wpEmoAngry {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px) rotate(-1.2deg); }
+  75% { transform: translateX(4px) rotate(1.2deg); }
 }
 
 /* Floating Chat Overlay + Configurable Positions */

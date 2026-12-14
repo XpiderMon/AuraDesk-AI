@@ -178,3 +178,26 @@ def test_lip_sync_frames_discovered_in_character_manifest(char_client) -> None:
     assert lip["closed"].endswith("/speaking_closed.png")
     assert lip["mid"].endswith("/speaking_mid.png")
     assert lip["open"].endswith("/speaking.png")
+
+
+def test_emotion_frames_discovered_and_ws_emotion_broadcast(char_client) -> None:
+    client, tmp_path = char_client
+    cdir = tmp_path / "assets" / "characters" / "emo_test"
+    cdir.mkdir(parents=True)
+    (cdir / "idle.png").write_bytes(_TINY_PNG)
+    (cdir / "laughing.png").write_bytes(_TINY_PNG)
+    (cdir / "happy.png").write_bytes(_TINY_PNG)
+
+    res = client.get("/api/characters/emo_test")
+    assert res.status_code == 200
+    emos = res.json()["character"]["emotion_urls"]
+    assert emos["laughing"].endswith("/laughing.png")
+    assert emos["happy"].endswith("/happy.png")
+
+    with client.websocket_connect("/ws") as ws:
+        sync = ws.receive_json()
+        assert sync["type"] == "state_sync"
+        ws.send_json({"type": "set_emotion", "emotion": "laughing"})
+        ev = ws.receive_json()
+        assert ev["type"] == "emotion_changed"
+        assert ev["data"]["emotion"] == "laughing"

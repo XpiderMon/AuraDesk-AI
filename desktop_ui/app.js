@@ -369,6 +369,19 @@ function bindEvents() {
     });
   });
 
+  document.querySelectorAll(".emotion-trigger").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (state.ws && state.ws.readyState === WebSocket.OPEN) {
+        state.ws.send(JSON.stringify({
+          type: "set_emotion",
+          emotion: btn.dataset.emotion,
+        }));
+      } else {
+        showToast("WebSocket is not connected yet.", true);
+      }
+    });
+  });
+
   $("refreshAllBtn").addEventListener("click", () => refreshAll().then(() => showToast("Refreshed")));
 
   $("refreshCharactersBtn").addEventListener("click", loadCharacters);

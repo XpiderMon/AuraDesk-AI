@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 from backend.ai.ollama_client import OllamaClient
 from backend.ai.openrouter_client import OpenRouterClient
 from backend.ai.router import HybridAIRouter
+from backend.ai.emotion import detect_emotion, prepare_speech_text
 from backend.main import create_app
 from backend.voice.audio_io import decode_audio_bytes, detect_speech_rms
 from backend.voice.hotkeys import HotkeyManager, normalize_key_name
@@ -252,3 +253,14 @@ def test_speech_text_cleaning_and_lip_sync_envelope() -> None:
     assert env[0] == 0.0
     assert max(env) >= 0.9
     assert env[-1] == 0.0
+
+    emo1, spoken1 = prepare_speech_text("*laughs* That was hilarious! *smiles*")
+    assert emo1 == "laughing"
+    assert "laugh" not in spoken1.lower()
+    assert "smiles" not in spoken1.lower()
+    assert spoken1 == "Haha! That was hilarious!"
+
+    emo2, spoken2 = prepare_speech_text("(laughing) Haha nice one! 😂")
+    assert emo2 == "laughing"
+    assert spoken2 == "Haha nice one!"
+    assert detect_emotion("I love you so much! ❤️") == "love"

@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from backend.ai.emotion import detect_emotion, prepare_speech_text
 from backend.ai.router import HybridAIRouter
 from backend.ai.types import AIProviderError
 from backend.ai.web_search import (
@@ -164,7 +165,8 @@ class ChatService:
             "Do NOT invent fake events (like just getting home, being hungry, or wanting snacks), "
             "and do NOT add random unrelated questions or filler small talk. "
             "Never refer to yourself as an AI, language model, chatbot, or assistant, never say you have no feelings, "
-            "never say 'How can I assist you?', and avoid markdown bullets or asterisks. "
+            "never say 'How can I assist you?', and avoid markdown bullets, asterisks, or stage actions like *laughs*, *smiles*, or (laughing) — "
+            "express feelings directly in spoken words like 'Haha!', 'Hehe!', 'Aww!', or 'Whoa!'. "
             "Keep replies concise (1-2 natural spoken sentences) unless the user asks for details."
         )
         if rel_mode != "custom":
@@ -197,6 +199,7 @@ class ChatService:
         # 4b. Optional free live internet search (including follow-up "search in google?")
         history = self._conversations.get_messages(conv_id, limit=200)
         web_results: list[WebSearchResult] = []
+        used_followup_search = False
         if settings.ai.web_search_enabled:
             do_search, search_query = should_search_web(cleaned)
             if not do_search and is_followup_search_command(cleaned):
@@ -207,6 +210,7 @@ class ChatService:
                 ]
                 if prev_user_msgs:
                     do_search = True
+                    used_followup_search = True
                     search_query = expand_search_query(prev_user_msgs[-1])
 
             if do_search:
@@ -224,19 +228,38 @@ class ChatService:
                     )
 
         # 5. Build recent history context window
-        recent = history[-settings.ai.max_context_messages :]
+        # For fresh web-grounded factual queries, isolate from stale chat history so 1B models don't mix prior entities.
         llm_messages: list[dict[str, str]] = [{"role": "system", "content": system_prompt}]
-        for idx, msg in enumerate(recent):
-            if msg["role"] not in {"user", "assistant"}:
-                continue
-            content = msg["content"]
-            if web_results and idx == len(recent) - 1 and msg["role"] == "user":
-                facts = "; ".join(f"{r.title}: {r.snippet}" for r in web_results[:2])
-                content = (
-                    f"[Verified Live Web Data — answer strictly from this, do not use outdated memory: {facts}]\n"
-                    f"User question: {content}"
-                )
-            llm_messages.append({"role": msg["role"], "content": content})
+        if web_results and not used_followup_search:
+            facts = "; ".join(f"{r.title}: {r.snippet}" for r in web_results[:2])
+            llm_messages.append(
+                {
+                    "role": "user",
+                    "content": (
+                        f"[Verified Live Web Data — answer strictly about '{search_query}' using this data: {facts}]\n"
+                        f"User question: {cleaned}"
+                    ),
+                }
+            )
+        else:
+            recent = history[-min(settings.ai.max_context_messages, 8) :]
+            last_assistant = None
+            for idx, msg in enumerate(recent):
+                if msg["role"] not in {"user", "assistant"}:
+                    continue
+                content = msg["content"]
+                if msg["role"] == "assistant":
+                    if content == last_assistant and idx < len(recent) - 1:
+                        continue
+                    last_assistant = content
+                if web_results and idx == len(recent) - 1 and msg["role"] == "user":
+                    facts = "; ".join(f"{r.title}: {r.snippet}" for r in web_results[:2])
+                    target_q = search_query if used_followup_search else cleaned
+                    content = (
+                        f"[Verified Live Web Data — answer strictly about '{target_q}' using this data: {facts}]\n"
+                        f"User question: {target_q}"
+                    )
+                llm_messages.append({"role": msg["role"], "content": content})
 
         # 6. Execute Hybrid AI call with real-time state updates
         await self._runtime.set_companion_state(CompanionState.THINKING, "Thinking...")
@@ -250,6 +273,7 @@ class ChatService:
             await self._runtime.set_companion_state(CompanionState.ERROR, str(exc))
             raise
 
+        emotion = detect_emotion(ai_resp.text)
         self._conversations.add_message(
             conv_id,
             "assistant",
@@ -257,6 +281,7 @@ class ChatService:
             provider=ai_resp.provider,
             model=ai_resp.model,
         )
+        self._runtime.current_emotion = emotion
         await self._runtime.set_companion_state(
             CompanionState.IDLE,
             f"Answered via {ai_resp.provider}",
@@ -271,6 +296,7 @@ class ChatService:
                 "conversation_id": conv_id,
                 "user_message": cleaned,
                 "reply": ai_resp.text,
+                "emotion": emotion,
                 "provider": ai_resp.provider,
                 "model": ai_resp.model,
                 "fallback_used": ai_resp.fallback_used,
@@ -282,6 +308,7 @@ class ChatService:
         return {
             "conversation_id": conv_id,
             "reply": ai_resp.text,
+            "emotion": emotion,
             "provider": ai_resp.provider,
             "model": ai_resp.model,
             "fallback_used": ai_resp.fallback_used,

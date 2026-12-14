@@ -140,6 +140,7 @@ class OllamaClient:
                 "temperature": temperature,
                 "num_predict": max_tokens,
                 "num_ctx": num_ctx,
+                "repeat_penalty": 1.2,
             },
         }
         try:

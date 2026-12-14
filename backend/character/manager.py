@@ -202,6 +202,20 @@ class CharacterManager:
             lip_sync_urls["mid"] = open_url
         lip_sync_urls["open"] = open_url
 
+        emotion_urls: dict[str, str] = {}
+        for emo_name in ("happy", "laughing", "love", "surprised", "sad", "angry"):
+            emo_file = next(
+                (
+                    f
+                    for f in files
+                    if Path(f).stem.lower() == emo_name
+                    and Path(f).suffix.lower() in SUPPORTED_IMAGE_EXTS | {".gif", ".webp"}
+                ),
+                None,
+            )
+            if emo_file:
+                emotion_urls[emo_name] = f"/assets/characters/{char_id}/{emo_file}"
+
         return {
             **cfg.model_dump(),
             "resolved_format": resolved_format,
@@ -210,6 +224,7 @@ class CharacterManager:
             "preview_url": preview_url,
             "state_urls": state_urls,
             "lip_sync_urls": lip_sync_urls,
+            "emotion_urls": emotion_urls,
             "state_effects": state_effects,
             "files": files,
         }

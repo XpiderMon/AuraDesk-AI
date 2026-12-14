@@ -6,6 +6,8 @@ const wpState = {
       ? "http://127.0.0.1:8765"
       : window.location.origin,
   companionState: "idle",
+  emotion: "neutral",
+  emotionTimer: null,
   character: null,
   preloadedUrls: new Map(),
   showChatOverlay: true,
@@ -84,6 +86,9 @@ function preloadCharacterImages(manifest) {
     if (u) urls.add(resolveUrl(u));
   }
   for (const u of Object.values(manifest.lip_sync_urls || {})) {
+    if (u) urls.add(resolveUrl(u));
+  }
+  for (const u of Object.values(manifest.emotion_urls || {})) {
     if (u) urls.add(resolveUrl(u));
   }
   for (const full of urls) {
@@ -180,11 +185,66 @@ function applyCharacterManifest(manifest) {
   renderCharacterAsset();
 }
 
+const EMOTION_LABELS = {
+  laughing: "😂 Laughing",
+  happy: "✨ Happy",
+  love: "💗 Affectionate",
+  surprised: "😮 Surprised",
+  sad: "💙 Caring",
+  angry: "💢 Playful",
+};
+
+function applyEmotion(emotion, autoResetMs = 5500) {
+  const emo = (emotion || "neutral").toLowerCase();
+  wpState.emotion = emo;
+  clearTimeout(wpState.emotionTimer);
+  wpState.emotionTimer = null;
+
+  const frame = $("characterFrame");
+  if (frame) {
+    frame.classList.remove(
+      "emotion-laughing",
+      "emotion-happy",
+      "emotion-love",
+      "emotion-surprised",
+      "emotion-sad",
+      "emotion-angry"
+    );
+    if (emo !== "neutral") {
+      frame.classList.add(`emotion-${emo}`);
+    }
+  }
+
+  const badge = $("emotionBadge");
+  if (badge) {
+    badge.className = "emotion-badge";
+    if (emo !== "neutral" && EMOTION_LABELS[emo]) {
+      badge.textContent = EMOTION_LABELS[emo];
+      badge.classList.add(`emo-${emo}`);
+      badge.classList.remove("hidden");
+    } else {
+      badge.classList.add("hidden");
+    }
+  }
+
+  if (emo !== "neutral" && autoResetMs > 0) {
+    wpState.emotionTimer = setTimeout(() => {
+      if (!wpState.speechActive) {
+        applyEmotion("neutral", 0);
+      }
+    }, autoResetMs);
+  }
+  renderCharacterAsset();
+}
+
 function getCurrentImagePath() {
   const ch = wpState.character;
   if (!ch) return "";
   if (wpState.companionState === "speaking" && wpState.speechActive && ch.lip_sync_urls) {
     return ch.lip_sync_urls[wpState.currentLipStage] || ch.lip_sync_urls.open || ch.preview_url;
+  }
+  if (wpState.emotion !== "neutral" && ch.emotion_urls && ch.emotion_urls[wpState.emotion]) {
+    return ch.emotion_urls[wpState.emotion];
   }
   const stateUrls = ch.state_urls || {};
   return stateUrls[wpState.companionState] || stateUrls.idle || ch.preview_url;
@@ -254,6 +314,9 @@ function startSpeechSync(data) {
   wpState.speechEnvelope = Array.isArray(data.envelope) ? data.envelope : [];
   wpState.currentLipStage = "closed";
 
+  if (data.emotion) {
+    applyEmotion(data.emotion, Math.max(4000, (data.duration_ms || 3000) + 1200));
+  }
   const caption = $("speechCaption");
   if (caption && data.text) {
     caption.textContent = data.text;
@@ -268,6 +331,9 @@ function stopSpeechSync() {
   wpState.currentLipStage = "closed";
   const img = $("characterImg");
   if (img) img.style.transform = "";
+  if (data.emotion) {
+    applyEmotion(data.emotion, Math.max(4000, (data.duration_ms || 3000) + 1200));
+  }
   const caption = $("speechCaption");
   if (caption) caption.classList.add("hidden");
 }
@@ -406,11 +472,15 @@ function startVfxLoop() {
       const py = cy + p.yOffset * sc;
 
       ctx.fillStyle =
-        mode === "thinking"
-          ? `rgba(251, 191, 36, ${p.alpha})`
-          : p.hueShift === 0
-            ? `rgba(103, 232, 249, ${p.alpha})`
-            : `rgba(167, 139, 250, ${p.alpha})`;
+        wpState.emotion === "laughing"
+          ? `rgba(251, 191, 36, ${Math.min(1, p.alpha + 0.15)})`
+          : wpState.emotion === "love"
+            ? `rgba(244, 114, 182, ${Math.min(1, p.alpha + 0.15)})`
+            : mode === "thinking"
+              ? `rgba(251, 191, 36, ${p.alpha})`
+              : p.hueShift === 0
+                ? `rgba(103, 232, 249, ${p.alpha})`
+                : `rgba(167, 139, 250, ${p.alpha})`;
       ctx.beginPath();
       ctx.arc(px, py, p.size * sc, 0, Math.PI * 2);
       ctx.fill();
@@ -457,10 +527,13 @@ function connectWebSocket() {
       const data = msg.data || {};
       if (msg.type === "state_sync" || msg.type === "state_changed") {
         applyCompanionState(data.companion_state || "idle", data.status_message);
+        if (data.emotion) applyEmotion(data.emotion, 4500);
         if (data.character_name) {
           $("chatCharName").textContent = data.character_name;
         }
         applyWallpaperSettings(data.wallpaper);
+      } else if (msg.type === "emotion_changed") {
+        applyEmotion(data.emotion || "neutral", 5500);
       } else if (msg.type === "speech_sync") {
         if (data.active) {
           startSpeechSync(data);
@@ -481,6 +554,7 @@ function connectWebSocket() {
       } else if (msg.type === "voice_transcript" && data.text) {
         appendChatLine("user", `You (voice): ${data.text}`);
       } else if (msg.type === "chat_reply" && data.reply) {
+        if (data.emotion) applyEmotion(data.emotion, 5500);
         if (data.user_message) {
           appendChatLine("user", data.user_message);
         }

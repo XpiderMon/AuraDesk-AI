@@ -35,7 +35,8 @@ _FOLLOWUP_SEARCH_ONLY_RE = re.compile(
 )
 
 _PERSONAL_CHAT_RE = re.compile(
-    r"\b(?:how are you|who are you|what(?:'s| is) your name|i love you|love u|miss you|"
+    r"\b(?:how are you|what(?:'s| is) up|sup|how(?:'s| is) it going|how are things|"
+    r"who are you|what(?:'s| is) your name|i love you|love u|miss you|can you laugh|"
     r"what do you remember|do you remember|remember this|forget this|thank you|thanks|"
     r"good morning|good night|good evening|how have you been)\b",
     re.IGNORECASE,
@@ -450,12 +451,15 @@ class WebSearchEngine:
             search_q = f"{query} {year}"
 
         try:
-            items = list(DDGS().text(search_q, max_results=max_results))
+            items = list(DDGS().text(search_q, region="us-en", max_results=max_results + 2))
+            query_has_bangla = any("\u0980" <= ch <= "\u09ff" for ch in query)
             out: list[WebSearchResult] = []
             for item in items:
                 title = str(item.get("title") or "").strip()
                 body = str(item.get("body") or "").strip()
                 href = str(item.get("href") or "").strip()
+                if not query_has_bangla and any("\u0980" <= ch <= "\u09ff" for ch in f"{title} {body}"):
+                    continue
                 if title or body:
                     out.append(
                         WebSearchResult(

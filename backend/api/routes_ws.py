@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
+from backend.ai.emotion import VALID_EMOTIONS
 from backend.api.deps import get_ws_container
 from backend.state import CompanionState
 
@@ -72,6 +73,14 @@ async def companion_websocket(websocket: WebSocket) -> None:
                 await container.runtime_state.set_companion_state(
                     target, message=str(payload.get("message", ""))
                 )
+            elif msg_type == "set_emotion":
+                raw_emo = str(payload.get("emotion", "neutral")).strip().lower()
+                if raw_emo not in VALID_EMOTIONS:
+                    await websocket.send_json(
+                        {"type": "error", "data": {"message": f"Unknown emotion: {raw_emo}"}}
+                    )
+                    continue
+                await container.runtime_state.set_emotion(raw_emo)
             else:
                 await websocket.send_json(
                     {"type": "error", "data": {"message": f"Unsupported message type: {msg_type}"}}
