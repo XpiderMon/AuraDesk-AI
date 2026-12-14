@@ -50,7 +50,7 @@ Engineered to run smoothly on everyday Windows PCs (**8–16 GB RAM, CPU-only or
 | **Speech-to-Text** | `faster-whisper` (CTranslate2 `int8` CPU), `sounddevice`, `soundfile`, `numpy` |
 | **Text-to-Speech** | `kokoro-onnx` (offline neural), `edge-tts` (online neural), `pyttsx3` (SAPI5 fallback) |
 | **Hotkeys & Imaging** | `pynput`, `Pillow` |
-| **Testing** | `pytest`, `pytest-asyncio` (43 automated tests) |
+| **Testing** | `pytest`, `pytest-asyncio` (44 automated tests) |
 
 ---
 
@@ -89,6 +89,7 @@ See **[docs/WALLPAPER_ENGINE_GUIDE.md](docs/WALLPAPER_ENGINE_GUIDE.md)** for com
 - **`stop.bat`** (or **Quit Backend** in the sidebar): Cleanly stops the local server.
 - **`diagnostics.bat`**: Verifies Python, SQLite, Ollama, OpenRouter status, microphones, speakers, active character, and Wallpaper files.
 - **`update.bat`**: Updates packages and runs `pytest` while keeping your `config/`, `data/`, and `assets/characters/`.
+- **`uninstall.bat`**: Stops the backend, removes the Windows Startup shortcut and `.venv`/logs/caches, and asks whether to keep or delete `data/` and `config/.secrets.json` (also available in **09 Startup & App**).
 
 ---
 
@@ -102,7 +103,7 @@ See **[docs/WALLPAPER_ENGINE_GUIDE.md](docs/WALLPAPER_ENGINE_GUIDE.md)** for com
 6. **06 Conversations**: Search, rename, continue, or delete persistent SQLite chat threads.
 7. **07 Personality Editor**: Configure relationship vibe, humor style, clean-language filter, and `config/identity.txt` with instant hot-reload + live prompt preview.
 8. **08 Wallpaper Engine**: Toggle chat overlay, change chat position (5 placements), adjust chat opacity, toggle VFX/status badge, and set FPS cap.
-9. **09 Startup & App**: Configure server port/log level and optional Windows login startup shortcut.
+9. **09 Startup & App**: Configure server port/log level, optional Windows login startup shortcut, and **Uninstall AuraDesk AI**.
 10. **10 Diagnostics & Logs**: Run system readiness checks, monitor WebSocket status, and filter live backend logs.
 
 ---
@@ -130,8 +131,8 @@ AuraDesk-AI/
 ├── config/                  # settings.json, identity.txt (.secrets.json is git-ignored)
 ├── data/                    # companion.db & downloaded Kokoro models (git-ignored)
 ├── docs/                    # Architecture & Wallpaper Engine guides
-├── tests/                   # 43 automated pytest tests
-├── setup.bat / run.bat / stop.bat / update.bat / diagnostics.bat
+├── tests/                   # 44 automated pytest tests
+├── setup.bat / run.bat / stop.bat / update.bat / diagnostics.bat / uninstall.bat
 └── Launch Companion.bat / Stop Companion.bat
 ```
 

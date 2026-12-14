@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from typing import Any
 
 import httpx
@@ -177,10 +178,54 @@ class OllamaClient:
             )
 
         data = resp.json()
-        text = str(data.get("message", {}).get("content", "")).strip()
-        if not text:
-            raise AIProviderError("ollama", "Ollama returned an empty response.")
-        return text
+        text = _extract_chat_text(data)
+        if text:
+            return text
+
+        # Thinking models (qwen3 / deepseek-r1) can spend num_predict in `message.thinking`,
+        # or tiny models can emit an early stop token. Retry once with think disabled.
+        retry_payload: dict[str, Any] = {
+            **payload,
+            "think": False,
+            "options": {
+                **payload["options"],
+                "num_predict": max(256, int(max_tokens)),
+            },
+        }
+        try:
+            async with httpx.AsyncClient(
+                timeout=float(timeout_seconds), transport=self._transport
+            ) as client:
+                retry_resp = await client.post(url, json=retry_payload)
+                if retry_resp.status_code == 400:
+                    retry_payload.pop("think", None)
+                    retry_resp = await client.post(url, json=retry_payload)
+        except Exception:
+            retry_resp = None
+
+        if retry_resp is not None and retry_resp.status_code < 400:
+            retry_text = _extract_chat_text(retry_resp.json())
+            if retry_text:
+                return retry_text
+
+        raise AIProviderError(
+            "ollama",
+            f"Ollama model '{model}' returned an empty response (try increasing Max Tokens or switching to a non-thinking model like llama3.2:1b or qwen2.5:3b).",
+        )
+
+
+_THINK_BLOCK_RE = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
+
+
+def _extract_chat_text(data: dict[str, Any]) -> str:
+    msg = data.get("message")
+    raw = ""
+    if isinstance(msg, dict):
+        raw = str(msg.get("content", "") or "")
+    if not raw.strip() and data.get("response"):
+        raw = str(data.get("response", "") or "")
+    cleaned = _THINK_BLOCK_RE.sub("", raw).strip()
+    return cleaned
 
 
 def _extract_error_message(resp: httpx.Response) -> str:

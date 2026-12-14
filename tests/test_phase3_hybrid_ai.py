@@ -221,3 +221,36 @@ def test_chat_handles_manual_memory_commands_without_llm(
         recall = client.post("/api/chat", json={"message": "What do you remember about me?"})
         assert recall.status_code == 200
         assert "F8" in recall.json()["reply"]
+
+
+def test_ollama_thinking_model_empty_content_retries_without_thinking(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen_payloads: list[dict] = []
+
+    def ollama_thinking_handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/api/tags":
+            return httpx.Response(200, json={"models": [{"name": "qwen3:1.7b"}]})
+        body = json.loads(request.content.decode("utf-8"))
+        seen_payloads.append(body)
+        if len(seen_payloads) == 1:
+            return httpx.Response(
+                200,
+                json={"message": {"content": "", "thinking": "Thinking too long..."}},
+            )
+        assert body.get("think") is False
+        return httpx.Response(
+            200,
+            json={"message": {"content": "<think>internal</think>Doing great!"}},
+        )
+
+    def openrouter_unused(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(500)
+
+    app = _make_app_with_transports(tmp_path, monkeypatch, ollama_thinking_handler, openrouter_unused)
+    with TestClient(app) as client:
+        client.put("/api/settings", json={"ai": {"mode": "local", "ollama": {"model": "qwen3:1.7b"}}})
+        res = client.post("/api/chat", json={"message": "how have you been"})
+        assert res.status_code == 200
+        assert res.json()["reply"] == "Doing great!"
+        assert len(seen_payloads) == 2

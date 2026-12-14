@@ -8,12 +8,12 @@ import os
 import platform
 import signal
 import sys
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
 from backend.api.deps import AppContainer, get_container
 from backend.diagnostics import run_diagnostics_report
-from backend.startup import StartupManager
+from backend.startup import StartupManager, launch_uninstaller
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["health"])
@@ -21,6 +21,12 @@ router = APIRouter(prefix="/api", tags=["health"])
 
 class StartupToggleRequest(BaseModel):
     enabled: bool
+
+
+class UninstallRequest(BaseModel):
+    confirm: bool = False
+    remove_user_data: bool = False
+    launch_uninstaller: bool = True
 
 
 @router.get("/health")
@@ -111,3 +117,47 @@ async def shutdown_server() -> dict:
 
     asyncio.create_task(_delayed_exit())
     return {"shutting_down": True}
+
+
+@router.post("/system/uninstall")
+async def uninstall_app(
+    body: UninstallRequest,
+    container: AppContainer = Depends(get_container),
+) -> dict:
+    """Disable Windows Startup and optionally launch the standalone uninstaller."""
+    if not body.confirm:
+        raise HTTPException(
+            status_code=400,
+            detail="Uninstall requires explicit confirmation (confirm=true).",
+        )
+
+    mgr = StartupManager(container.paths.base_dir)
+    mgr.set_enabled(False)
+
+    launched = False
+    if body.launch_uninstaller:
+        launched = launch_uninstaller(
+            container.paths.base_dir,
+            remove_user_data=body.remove_user_data,
+        )
+
+        async def _delayed_exit() -> None:
+            await asyncio.sleep(0.3)
+            try:
+                os.kill(os.getpid(), signal.SIGINT)
+            except Exception:
+                os._exit(0)
+
+        asyncio.create_task(_delayed_exit())
+
+    logger.info(
+        "Uninstall initiated (remove_user_data=%s, launched=%s)",
+        body.remove_user_data,
+        launched,
+    )
+    return {
+        "uninstalling": True,
+        "startup_removed": True,
+        "remove_user_data": body.remove_user_data,
+        "uninstaller_launched": launched,
+    }

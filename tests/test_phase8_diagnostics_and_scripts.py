@@ -78,6 +78,7 @@ def test_windows_batch_scripts_and_readme_present() -> None:
         "stop.bat",
         "update.bat",
         "diagnostics.bat",
+        "uninstall.bat",
         "Launch Companion.bat",
         "Stop Companion.bat",
         "README.md",
@@ -91,5 +92,30 @@ def test_windows_batch_scripts_and_readme_present() -> None:
     assert "requirements.txt" in setup_text
     assert "backend.diagnostics" in setup_text
 
+    uninstall_text = (root / "uninstall.bat").read_text(encoding="utf-8")
+    assert ".venv" in uninstall_text
+    assert "--remove-data" in uninstall_text
+
     diag_text = (root / "diagnostics.bat").read_text(encoding="utf-8")
     assert "backend.diagnostics" in diag_text
+
+
+def test_uninstall_endpoint_requires_confirm_and_cleans_startup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
+    app = create_app(base_dir=tmp_path, enable_hotkeys=False)
+
+    with TestClient(app) as client:
+        denied = client.post("/api/system/uninstall", json={"confirm": False})
+        assert denied.status_code == 400
+
+        res = client.post(
+            "/api/system/uninstall",
+            json={"confirm": True, "remove_user_data": False, "launch_uninstaller": False},
+        )
+        assert res.status_code == 200
+        data = res.json()
+        assert data["uninstalling"] is True
+        assert data["startup_removed"] is True
+        assert data["uninstaller_launched"] is False

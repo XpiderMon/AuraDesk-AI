@@ -808,6 +808,21 @@
             </div>
           </div>
         </div>
+
+        <div class="card mt-16">
+          <div class="card-header">
+            <h2>Uninstall AuraDesk AI</h2>
+            <span class="badge badge-muted">CLEANUP</span>
+          </div>
+          <p class="muted">Stops the local backend, removes the Windows Startup shortcut, and deletes <code>.venv</code>, logs, and caches. You can also run <code>uninstall.bat</code> directly in the project folder.</p>
+          <div class="form-check mt-12">
+            <input type="checkbox" id="uninstallRemoveDataCheck" />
+            <label for="uninstallRemoveDataCheck">Also delete saved memories, SQLite database, settings, and API keys</label>
+          </div>
+          <div class="btn-row mt-12">
+            <button class="btn btn-danger-outline" id="uninstallAppBtn">Uninstall AuraDesk AI</button>
+          </div>
+        </div>
       </section>
 
       <!-- 10. Diagnostics & Logs -->

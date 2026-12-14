@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -52,3 +53,20 @@ class StartupManager:
             "enabled": self.is_enabled(),
             "startup_script": str(self.target_file),
         }
+
+
+def launch_uninstaller(base_dir: Path, remove_user_data: bool = False) -> bool:
+    """Spawn uninstall.bat detached so Windows can unlock and remove .venv safely."""
+    script = base_dir / "uninstall.bat"
+    if not script.is_file() or os.name != "nt":
+        return False
+
+    data_flag = "--remove-data" if remove_user_data else "--keep-data"
+    creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    subprocess.Popen(
+        ["cmd.exe", "/c", str(script), "--silent", data_flag],
+        cwd=str(base_dir),
+        creationflags=creationflags,
+        close_fds=True,
+    )
+    return True

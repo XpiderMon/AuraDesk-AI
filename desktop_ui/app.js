@@ -404,6 +404,10 @@ function bindEvents() {
   $("ttsVolInput").addEventListener("input", () => { $("ttsVolVal").textContent = $("ttsVolInput").value; });
 
   $("saveAiSettingsBtn").addEventListener("click", () => {
+    const ollamaModel = $("ollamaModelInput").value.trim();
+    const orModel = $("openrouterModelInput").value.trim();
+    if (!ollamaModel) return showToast("Ollama Local Model cannot be empty.", true);
+    if (!orModel) return showToast("OpenRouter Cloud Model cannot be empty.", true);
     saveSettingsPatch({
       ai: {
         mode: $("aiModeSelect").value,
@@ -411,10 +415,10 @@ function bindEvents() {
         max_tokens: parseInt($("aiMaxTokensInput").value, 10),
         ollama: {
           base_url: $("ollamaUrlInput").value.trim(),
-          model: $("ollamaModelInput").value.trim(),
+          model: ollamaModel,
         },
         openrouter: {
-          model: $("openrouterModelInput").value.trim(),
+          model: orModel,
         },
       },
     }, "AI settings saved");
@@ -768,6 +772,7 @@ function bindEvents() {
   $("refreshDiagBtn").addEventListener("click", loadDiagnostics);
   $("runFullDiagBtn").addEventListener("click", runFullDiagnostics);
   $("saveWinStartupBtn").addEventListener("click", saveStartupStatus);
+  $("uninstallAppBtn").addEventListener("click", uninstallCompanionApp);
   $("refreshLogsBtn").addEventListener("click", loadDiagnostics);
   $("logFilterSelect").addEventListener("change", loadDiagnostics);
 
@@ -1494,6 +1499,28 @@ async function saveStartupStatus() {
     });
     $("winStartupCheck").checked = Boolean(data.enabled);
     showToast(enabled ? "Windows startup enabled" : "Windows startup disabled");
+  } catch (err) {
+    showToast(err.message, true);
+  }
+}
+
+async function uninstallCompanionApp() {
+  const removeData = $("uninstallRemoveDataCheck").checked;
+  const warning = removeData
+    ? "Uninstall AuraDesk AI and DELETE all saved memories, database, settings, and API keys? This cannot be undone."
+    : "Uninstall AuraDesk AI (.venv, logs, startup entry)? Your saved memories and config files will be kept.";
+  if (!confirm(warning)) return;
+
+  try {
+    await apiFetch("/api/system/uninstall", {
+      method: "POST",
+      body: JSON.stringify({
+        confirm: true,
+        remove_user_data: removeData,
+        launch_uninstaller: true,
+      }),
+    });
+    showToast("Uninstalling AuraDesk AI in background — you can close this window.");
   } catch (err) {
     showToast(err.message, true);
   }
